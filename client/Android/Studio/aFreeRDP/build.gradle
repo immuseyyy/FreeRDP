@@ -46,9 +46,14 @@ android {
         }
         debug {
             jniDebuggable true
+            // Coexist with the F-Droid build for side-by-side testing.
+            applicationIdSuffix ".ime"
+            versionNameSuffix "-ime"
         }
         qa {
             jniDebuggable true
+            applicationIdSuffix ".ime"
+            versionNameSuffix "-ime"
         }
     }
     compileOptions {
