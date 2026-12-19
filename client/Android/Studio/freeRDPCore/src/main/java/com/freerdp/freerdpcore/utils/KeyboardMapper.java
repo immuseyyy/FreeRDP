@@ -793,6 +793,12 @@ public class KeyboardMapper
 		return modmask;
 	}
 
+	// True while a sticky modifier from the extended keyboard is active.
+	public boolean hasStickyModifier()
+	{
+		return isModifierPressed();
+	}
+
 	private boolean isModifierPressed()
 	{
 		return (shiftPressed || ctrlPressed || altPressed || winPressed);
