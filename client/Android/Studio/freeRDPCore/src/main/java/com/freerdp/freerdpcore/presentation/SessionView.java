@@ -23,6 +23,7 @@ import android.text.InputType;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.ScaleGestureDetector;
@@ -452,6 +453,24 @@ public class SessionView extends View
 		void onSessionViewScroll(boolean down);
 
 		void onSessionViewHScroll(boolean right);
+
+		// Text committed by the local IME (e.g. a Chinese character chosen
+		// from the candidate list). Default: ignore, for listeners that do
+		// not forward keyboard input.
+		default void onImeCommitText(CharSequence text)
+		{
+		}
+
+		// The IME asked to delete characters around the cursor.
+		default void onImeDeleteSurroundingText(int beforeLength, int afterLength)
+		{
+		}
+
+		// A raw key event delivered through the IME connection.
+		default boolean onImeKeyEvent(KeyEvent event)
+		{
+			return false;
+		}
 	}
 
 	public void setRemoteCursor(int[] pixels, int width, int height, int hotX, int hotY)
@@ -620,9 +639,67 @@ public class SessionView extends View
 	@Override public InputConnection onCreateInputConnection(EditorInfo outAttrs)
 	{
 		outAttrs.actionLabel = null;
-		outAttrs.inputType = InputType.TYPE_NULL;
+		// A text input type lets the local IME compose (Pinyin, Wubi, ...).
+		// With TYPE_NULL the IME falls back to raw key events and committed
+		// text never reaches the session.
+		outAttrs.inputType = InputType.TYPE_CLASS_TEXT;
 		outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
-		                      EditorInfo.IME_FLAG_NO_FULLSCREEN;
-		return new BaseInputConnection(this, false);
+		                      EditorInfo.IME_FLAG_NO_FULLSCREEN |
+		                      EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+		return new SessionInputConnection(this);
+	}
+
+	// Forwards IME-committed text to the session. Composing text (the
+	// Pinyin/Wubi code being typed) is held back; only the text the IME
+	// commits is sent.
+	private class SessionInputConnection extends BaseInputConnection
+	{
+		private CharSequence composingText = null;
+
+		SessionInputConnection(View targetView)
+		{
+			super(targetView, false);
+		}
+
+		@Override public boolean commitText(CharSequence text, int newCursorPosition)
+		{
+			composingText = null;
+			if (text != null && text.length() > 0 && sessionViewListener != null)
+				sessionViewListener.onImeCommitText(text);
+			return true;
+		}
+
+		@Override public boolean setComposingText(CharSequence text, int newCursorPosition)
+		{
+			composingText = text;
+			return true;
+		}
+
+		@Override public boolean finishComposingText()
+		{
+			// Some IMEs finish composition without a commitText call; the
+			// composing text then becomes the committed text. After a
+			// commitText the composing text is already cleared, so this
+			// cannot send the same text twice.
+			if (composingText != null && composingText.length() > 0 &&
+			    sessionViewListener != null)
+				sessionViewListener.onImeCommitText(composingText);
+			composingText = null;
+			return true;
+		}
+
+		@Override public boolean deleteSurroundingText(int beforeLength, int afterLength)
+		{
+			if (sessionViewListener != null)
+				sessionViewListener.onImeDeleteSurroundingText(beforeLength, afterLength);
+			return true;
+		}
+
+		@Override public boolean sendKeyEvent(KeyEvent event)
+		{
+			if (sessionViewListener != null && sessionViewListener.onImeKeyEvent(event))
+				return true;
+			return super.sendKeyEvent(event);
+		}
 	}
 }
