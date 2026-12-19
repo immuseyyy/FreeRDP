@@ -51,7 +51,7 @@ diff --git a/client/Android/Studio/aFreeRDP/build.gradle b/client/Android/Studio
 index 15dcb58..c6cdd2b 100644
 --- a/client/Android/Studio/aFreeRDP/build.gradle
 +++ b/client/Android/Studio/aFreeRDP/build.gradle
-@@ -46,9 +46,14 @@ android {
+@@ -46,9 +46,15 @@ android {
          }
          debug {
              jniDebuggable true
@@ -61,6 +61,7 @@ index 15dcb58..c6cdd2b 100644
          }
          qa {
              jniDebuggable true
++            signingConfig signingConfigs.debug
 +            applicationIdSuffix ".ime"
 +            versionNameSuffix "-ime"
          }

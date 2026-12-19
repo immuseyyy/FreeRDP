@@ -52,6 +52,7 @@ android {
         }
         qa {
             jniDebuggable true
+            signingConfig signingConfigs.debug
             applicationIdSuffix ".ime"
             versionNameSuffix "-ime"
         }
