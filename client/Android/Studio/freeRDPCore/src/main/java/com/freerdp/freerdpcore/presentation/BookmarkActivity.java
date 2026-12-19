@@ -12,6 +12,7 @@ package com.freerdp.freerdpcore.presentation;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
@@ -21,6 +22,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.preference.EditTextPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
@@ -238,6 +240,21 @@ public class BookmarkActivity
 
 	// -------------------------------------------------------------------------
 
+	// EditTextPreference ignores android:inputType from XML, so the password
+	// dialog would show the saved password in plain text. Mask it on bind.
+	private static void maskPasswordPreference(PreferenceFragmentCompat fragment, String key)
+	{
+		EditTextPreference pref = fragment.findPreference(key);
+		if (pref != null)
+		{
+			pref.setOnBindEditTextListener(editText -> {
+				editText.setInputType(InputType.TYPE_CLASS_TEXT |
+				                      InputType.TYPE_TEXT_VARIATION_PASSWORD);
+				editText.setSelection(editText.getText().length());
+			});
+		}
+	}
+
 	public static class CredentialsFragment extends PreferenceFragmentCompat
 	{
 		@Override public void onCreatePreferences(Bundle savedInstanceState, String rootKey)
@@ -245,6 +262,8 @@ public class BookmarkActivity
 			getPreferenceManager().setSharedPreferencesName(PREFS_NAME);
 			getPreferenceManager().setSharedPreferencesMode(MODE_PRIVATE);
 			setPreferencesFromResource(R.xml.credentials_settings, rootKey);
+
+			maskPasswordPreference(this, "bookmark.password");
 
 			Preference passwordPref = findPreference("bookmark.password");
 			if (passwordPref != null)
@@ -443,6 +462,7 @@ public class BookmarkActivity
 			getPreferenceManager().setSharedPreferencesName(PREFS_NAME);
 			getPreferenceManager().setSharedPreferencesMode(MODE_PRIVATE);
 			setPreferencesFromResource(R.xml.gateway_settings, rootKey);
+			maskPasswordPreference(this, "bookmark.gateway_password");
 		}
 	}
 
