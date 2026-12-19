@@ -1,0 +1,270 @@
+diff --git a/.github/workflows/afreerdp-ime-apk.yml b/.github/workflows/afreerdp-ime-apk.yml
+new file mode 100644
+index 0000000..ed10372
+--- /dev/null
++++ b/.github/workflows/afreerdp-ime-apk.yml
+@@ -0,0 +1,43 @@
++name: aFreeRDP IME APK
++
++on:
++  workflow_dispatch:
++  push:
++    branches: [ime-fix]
++
++jobs:
++  build:
++    runs-on: ubuntu-24.04
++    timeout-minutes: 120
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
++
++      - uses: actions/setup-java@v4
++        with:
++          distribution: temurin
++          java-version: '21'
++
++      - name: Install Android SDK packages
++        run: |
++          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
++          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
++            "platforms;android-37" "build-tools;37.0.0" \
++            "ndk;29.0.13113456" "cmake;4.1.2"
++
++      - name: Build aFreeRDP qa APK (arm64-v8a, debug-signed)
++        working-directory: client/Android/Studio
++        run: ./gradlew :aFreeRDP:assembleQa --stacktrace
++
++      - name: Collect APK
++        run: |
++          mkdir -p dist
++          find client/Android/Studio/aFreeRDP/build/outputs/apk -name '*.apk' -exec cp -v {} dist/ \;
++          ls -la dist
++
++      - uses: actions/upload-artifact@v4
++        with:
++          name: afreerdp-ime-apk
++          path: dist/*.apk
++          if-no-files-found: error
+diff --git a/client/Android/Studio/aFreeRDP/build.gradle b/client/Android/Studio/aFreeRDP/build.gradle
+index 15dcb58..c6cdd2b 100644
+--- a/client/Android/Studio/aFreeRDP/build.gradle
++++ b/client/Android/Studio/aFreeRDP/build.gradle
+@@ -46,9 +46,14 @@ android {
+         }
+         debug {
+             jniDebuggable true
++            // Coexist with the F-Droid build for side-by-side testing.
++            applicationIdSuffix ".ime"
++            versionNameSuffix "-ime"
+         }
+         qa {
+             jniDebuggable true
++            applicationIdSuffix ".ime"
++            versionNameSuffix "-ime"
+         }
+     }
+     compileOptions {
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
+index 19c47ac..5a38677 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
+@@ -231,6 +231,72 @@ public class SessionInputManager
+ 		return keyboardMapper.processAndroidKeyEvent(event);
+ 	}
+ 
++	// Text committed by the local IME. Each UTF-16 code unit goes through
++	// the Unicode channel, so characters outside the BMP are sent as a
++	// surrogate pair, matching what the RDP Unicode input expects.
++	@Override public void onImeCommitText(CharSequence text)
++	{
++		if (instance == 0 || text == null)
++			return;
++		for (int i = 0; i < text.length(); i++)
++		{
++			char c = text.charAt(i);
++			// A sticky modifier from the extended keyboard (e.g. Ctrl) must
++			// still combine with the letter, so route plain ASCII letters
++			// and digits through the normal key-event path in that case.
++			if (keyboardMapper.hasStickyModifier() && isAsciiLetterOrDigit(c))
++			{
++				int keyCode = asciiToKeyCode(c);
++				keyboardMapper.processAndroidKeyEvent(
++				    new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
++				keyboardMapper.processAndroidKeyEvent(
++				    new KeyEvent(KeyEvent.ACTION_UP, keyCode));
++			}
++			else
++				processUnicodeKey(c);
++		}
++	}
++
++	@Override public void onImeDeleteSurroundingText(int beforeLength, int afterLength)
++	{
++		if (instance == 0)
++			return;
++		for (int i = 0; i < beforeLength; i++)
++		{
++			keyboardMapper.processAndroidKeyEvent(
++			    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
++			keyboardMapper.processAndroidKeyEvent(
++			    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL));
++		}
++		for (int i = 0; i < afterLength; i++)
++		{
++			keyboardMapper.processAndroidKeyEvent(
++			    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_FORWARD_DEL));
++			keyboardMapper.processAndroidKeyEvent(
++			    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_FORWARD_DEL));
++		}
++	}
++
++	@Override public boolean onImeKeyEvent(KeyEvent event)
++	{
++		return onAndroidKeyEvent(event);
++	}
++
++	private static boolean isAsciiLetterOrDigit(char c)
++	{
++		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
++		       (c >= '0' && c <= '9');
++	}
++
++	private static int asciiToKeyCode(char c)
++	{
++		if (c >= 'a' && c <= 'z')
++			return KeyEvent.KEYCODE_A + (c - 'a');
++		if (c >= 'A' && c <= 'Z')
++			return KeyEvent.KEYCODE_A + (c - 'A');
++		return KeyEvent.KEYCODE_0 + (c - '0');
++	}
++
+ 	// Handles a long-press on the BACK key by disconnecting the active session.
+ 	// Returns true if the event was consumed.
+ 	public boolean onAndroidKeyLongPress(int keyCode)
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
+index f207200..af951ec 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
+@@ -23,6 +23,7 @@ import android.text.InputType;
+ import android.util.AttributeSet;
+ import android.util.Log;
+ import android.view.InputDevice;
++import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.PointerIcon;
+ import android.view.ScaleGestureDetector;
+@@ -452,6 +453,24 @@ public class SessionView extends View
+ 		void onSessionViewScroll(boolean down);
+ 
+ 		void onSessionViewHScroll(boolean right);
++
++		// Text committed by the local IME (e.g. a Chinese character chosen
++		// from the candidate list). Default: ignore, for listeners that do
++		// not forward keyboard input.
++		default void onImeCommitText(CharSequence text)
++		{
++		}
++
++		// The IME asked to delete characters around the cursor.
++		default void onImeDeleteSurroundingText(int beforeLength, int afterLength)
++		{
++		}
++
++		// A raw key event delivered through the IME connection.
++		default boolean onImeKeyEvent(KeyEvent event)
++		{
++			return false;
++		}
+ 	}
+ 
+ 	public void setRemoteCursor(int[] pixels, int width, int height, int hotX, int hotY)
+@@ -620,9 +639,67 @@ public class SessionView extends View
+ 	@Override public InputConnection onCreateInputConnection(EditorInfo outAttrs)
+ 	{
+ 		outAttrs.actionLabel = null;
+-		outAttrs.inputType = InputType.TYPE_NULL;
++		// A text input type lets the local IME compose (Pinyin, Wubi, ...).
++		// With TYPE_NULL the IME falls back to raw key events and committed
++		// text never reaches the session.
++		outAttrs.inputType = InputType.TYPE_CLASS_TEXT;
+ 		outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+-		                      EditorInfo.IME_FLAG_NO_FULLSCREEN;
+-		return new BaseInputConnection(this, false);
++		                      EditorInfo.IME_FLAG_NO_FULLSCREEN |
++		                      EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
++		return new SessionInputConnection(this);
++	}
++
++	// Forwards IME-committed text to the session. Composing text (the
++	// Pinyin/Wubi code being typed) is held back; only the text the IME
++	// commits is sent.
++	private class SessionInputConnection extends BaseInputConnection
++	{
++		private CharSequence composingText = null;
++
++		SessionInputConnection(View targetView)
++		{
++			super(targetView, false);
++		}
++
++		@Override public boolean commitText(CharSequence text, int newCursorPosition)
++		{
++			composingText = null;
++			if (text != null && text.length() > 0 && sessionViewListener != null)
++				sessionViewListener.onImeCommitText(text);
++			return true;
++		}
++
++		@Override public boolean setComposingText(CharSequence text, int newCursorPosition)
++		{
++			composingText = text;
++			return true;
++		}
++
++		@Override public boolean finishComposingText()
++		{
++			// Some IMEs finish composition without a commitText call; the
++			// composing text then becomes the committed text. After a
++			// commitText the composing text is already cleared, so this
++			// cannot send the same text twice.
++			if (composingText != null && composingText.length() > 0 &&
++			    sessionViewListener != null)
++				sessionViewListener.onImeCommitText(composingText);
++			composingText = null;
++			return true;
++		}
++
++		@Override public boolean deleteSurroundingText(int beforeLength, int afterLength)
++		{
++			if (sessionViewListener != null)
++				sessionViewListener.onImeDeleteSurroundingText(beforeLength, afterLength);
++			return true;
++		}
++
++		@Override public boolean sendKeyEvent(KeyEvent event)
++		{
++			if (sessionViewListener != null && sessionViewListener.onImeKeyEvent(event))
++				return true;
++			return super.sendKeyEvent(event);
++		}
+ 	}
+ }
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/KeyboardMapper.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/KeyboardMapper.java
+index 6a0d449..094cd85 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/KeyboardMapper.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/KeyboardMapper.java
+@@ -793,6 +793,12 @@ public class KeyboardMapper
+ 		return modmask;
+ 	}
+ 
++	// True while a sticky modifier from the extended keyboard is active.
++	public boolean hasStickyModifier()
++	{
++		return isModifierPressed();
++	}
++
+ 	private boolean isModifierPressed()
+ 	{
+ 		return (shiftPressed || ctrlPressed || altPressed || winPressed);
