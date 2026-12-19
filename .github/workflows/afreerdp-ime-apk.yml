@@ -1,0 +1,51 @@
+name: aFreeRDP IME APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ime-fix]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Base on upstream 3.35.0 release + IME patch
+        run: |
+          cp ime-fix.patch /tmp/ime-fix.patch
+          git fetch --depth=1 https://github.com/FreeRDP/FreeRDP.git tag 3.35.0
+          git checkout -f 3.35.0
+          git apply /tmp/ime-fix.patch
+          git status --short
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;37.0.0" \
+            "ndk;29.0.13113456" "cmake;4.1.2"
+
+      - name: Build aFreeRDP qa APK (arm64-v8a, debug-signed)
+        working-directory: client/Android/Studio
+        run: ./gradlew :aFreeRDP:assembleQa --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          find client/Android/Studio/aFreeRDP/build/outputs/apk -name '*.apk' -exec cp -v {} dist/ \;
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: afreerdp-ime-apk
+          path: dist/*.apk
+          if-no-files-found: error
