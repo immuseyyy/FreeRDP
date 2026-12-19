@@ -231,6 +231,72 @@ public class SessionInputManager
 		return keyboardMapper.processAndroidKeyEvent(event);
 	}
 
+	// Text committed by the local IME. Each UTF-16 code unit goes through
+	// the Unicode channel, so characters outside the BMP are sent as a
+	// surrogate pair, matching what the RDP Unicode input expects.
+	@Override public void onImeCommitText(CharSequence text)
+	{
+		if (instance == 0 || text == null)
+			return;
+		for (int i = 0; i < text.length(); i++)
+		{
+			char c = text.charAt(i);
+			// A sticky modifier from the extended keyboard (e.g. Ctrl) must
+			// still combine with the letter, so route plain ASCII letters
+			// and digits through the normal key-event path in that case.
+			if (keyboardMapper.hasStickyModifier() && isAsciiLetterOrDigit(c))
+			{
+				int keyCode = asciiToKeyCode(c);
+				keyboardMapper.processAndroidKeyEvent(
+				    new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+				keyboardMapper.processAndroidKeyEvent(
+				    new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+			}
+			else
+				processUnicodeKey(c);
+		}
+	}
+
+	@Override public void onImeDeleteSurroundingText(int beforeLength, int afterLength)
+	{
+		if (instance == 0)
+			return;
+		for (int i = 0; i < beforeLength; i++)
+		{
+			keyboardMapper.processAndroidKeyEvent(
+			    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
+			keyboardMapper.processAndroidKeyEvent(
+			    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL));
+		}
+		for (int i = 0; i < afterLength; i++)
+		{
+			keyboardMapper.processAndroidKeyEvent(
+			    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_FORWARD_DEL));
+			keyboardMapper.processAndroidKeyEvent(
+			    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_FORWARD_DEL));
+		}
+	}
+
+	@Override public boolean onImeKeyEvent(KeyEvent event)
+	{
+		return onAndroidKeyEvent(event);
+	}
+
+	private static boolean isAsciiLetterOrDigit(char c)
+	{
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		       (c >= '0' && c <= '9');
+	}
+
+	private static int asciiToKeyCode(char c)
+	{
+		if (c >= 'a' && c <= 'z')
+			return KeyEvent.KEYCODE_A + (c - 'a');
+		if (c >= 'A' && c <= 'Z')
+			return KeyEvent.KEYCODE_A + (c - 'A');
+		return KeyEvent.KEYCODE_0 + (c - '0');
+	}
+
 	// Handles a long-press on the BACK key by disconnecting the active session.
 	// Returns true if the event was consumed.
 	public boolean onAndroidKeyLongPress(int keyCode)
