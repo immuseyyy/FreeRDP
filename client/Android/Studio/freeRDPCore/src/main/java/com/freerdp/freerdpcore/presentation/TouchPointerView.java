@@ -336,6 +336,38 @@ public class TouchPointerView extends FrameLayout
 			pointerX = getWidth() - 1;
 		if (getHeight() > 0 && pointerY > getHeight() - 1)
 			pointerY = getHeight() - 1;
+		// Keep the hotspot on the cluster perimeter: if the mapped
+		// point falls inside the cluster, push it out through the
+		// nearest edge so the arrow never crosses the disc.
+		float m = 14 * density;
+		float rx = pointerX - tx;
+		float ry = pointerY - ty;
+		float cw = cluster.getWidth();
+		float ch = cluster.getHeight();
+		if (rx > -m && rx < cw + m && ry > -m && ry < ch + m)
+		{
+			float dLeft = rx + m;
+			float dRight = cw + m - rx;
+			float dTop = ry + m;
+			float dBottom = ch + m - ry;
+			float dMin = Math.min(Math.min(dLeft, dRight), Math.min(dTop, dBottom));
+			if (dMin == dLeft)
+				pointerX = tx - m;
+			else if (dMin == dRight)
+				pointerX = tx + cw + m;
+			else if (dMin == dTop)
+				pointerY = ty - m;
+			else
+				pointerY = ty + ch + m;
+			if (pointerX < 0)
+				pointerX = 0;
+			if (pointerY < 0)
+				pointerY = 0;
+			if (getWidth() > 0 && pointerX > getWidth() - 1)
+				pointerX = getWidth() - 1;
+			if (getHeight() > 0 && pointerY > getHeight() - 1)
+				pointerY = getHeight() - 1;
+		}
 		updateCursorTranslation();
 	}
 
