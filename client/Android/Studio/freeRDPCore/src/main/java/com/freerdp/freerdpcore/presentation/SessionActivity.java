@@ -278,6 +278,10 @@ public class SessionActivity extends AppCompatActivity
 				if (inputManager != null)
 					inputManager.toggleKeyboard();
 			}
+			@Override public void onDisconnect()
+			{
+				disconnectSession();
+			}
 		});
 
 		ExtendedKeyboardView keyboard = findViewById(R.id.extended_keyboard);
@@ -681,6 +685,15 @@ public class SessionActivity extends AppCompatActivity
 		finish();
 	}
 
+	// Disconnect immediately, keeping the remote session alive on the
+	// server so reconnecting resumes where the user left off.
+	private void disconnectSession()
+	{
+		connectCancelledByUser = true;
+		if (session != null)
+			LibFreeRDP.disconnect(session.getInstance());
+	}
+
 	public void handleBackPressed()
 	{
 		// hide keyboards (if any visible) or send alt+f4 to the session
@@ -693,8 +706,7 @@ public class SessionActivity extends AppCompatActivity
 		}
 		if (System.currentTimeMillis() - backPressedTime < 2000)
 		{
-			connectCancelledByUser = true;
-			LibFreeRDP.disconnect(session.getInstance());
+			disconnectSession();
 		}
 		else
 		{

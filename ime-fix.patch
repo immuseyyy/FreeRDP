@@ -48,10 +48,18 @@ index 0000000..ed10372
 +          path: dist/*.apk
 +          if-no-files-found: error
 diff --git a/client/Android/Studio/aFreeRDP/build.gradle b/client/Android/Studio/aFreeRDP/build.gradle
-index 15dcb58..e646f26 100644
 --- a/client/Android/Studio/aFreeRDP/build.gradle
 +++ b/client/Android/Studio/aFreeRDP/build.gradle
-@@ -46,9 +46,15 @@ android {
+@@ -34,7 +34,7 @@
+             storePassword RELEASE_STORE_PASSWORD
+             keyAlias RELEASE_KEY_ALIAS
+             keyPassword RELEASE_KEY_PASSWORD
+-            storeType "jks"
++            storeType "pkcs12"
+         }
+     }
+ 
+@@ -46,9 +46,15 @@
          }
          debug {
              jniDebuggable true
@@ -61,7 +69,7 @@ index 15dcb58..e646f26 100644
          }
          qa {
              jniDebuggable true
-+            signingConfig signingConfigs.debug
++            signingConfig signingConfigs.release
 +            applicationIdSuffix ".ime"
 +            versionNameSuffix "-ime"
          }
@@ -328,3 +336,92 @@ index 6a0d449..094cd85 100644
  	private boolean isModifierPressed()
  	{
  		return (shiftPressed || ctrlPressed || altPressed || winPressed);
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/FloatingToolbar.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/FloatingToolbar.java
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/FloatingToolbar.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/FloatingToolbar.java
+@@ -26,6 +26,7 @@
+ 	{
+ 		void onToggleTouchPointer();
+ 		void onToggleKeyboard();
++		void onDisconnect();
+ 	}
+ 
+ 	private enum Edge
+@@ -75,6 +76,7 @@
+ 
+ 		bindButton(activity, R.id.floating_toolbar_touch_pointer, listener::onToggleTouchPointer);
+ 		bindButton(activity, R.id.floating_toolbar_sys_keyboard, listener::onToggleKeyboard);
++		bindButton(activity, R.id.floating_toolbar_disconnect, listener::onDisconnect);
+ 
+ 		ViewTreeObserver vto = container.getViewTreeObserver();
+ 		vto.addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionActivity.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionActivity.java
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionActivity.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionActivity.java
+@@ -278,6 +278,10 @@
+ 				if (inputManager != null)
+ 					inputManager.toggleKeyboard();
+ 			}
++			@Override public void onDisconnect()
++			{
++				disconnectSession();
++			}
+ 		});
+ 
+ 		ExtendedKeyboardView keyboard = findViewById(R.id.extended_keyboard);
+@@ -681,6 +685,15 @@
+ 		finish();
+ 	}
+ 
++	// Disconnect immediately, keeping the remote session alive on the
++	// server so reconnecting resumes where the user left off.
++	private void disconnectSession()
++	{
++		connectCancelledByUser = true;
++		if (session != null)
++			LibFreeRDP.disconnect(session.getInstance());
++	}
++
+ 	public void handleBackPressed()
+ 	{
+ 		// hide keyboards (if any visible) or send alt+f4 to the session
+@@ -693,8 +706,7 @@
+ 		}
+ 		if (System.currentTimeMillis() - backPressedTime < 2000)
+ 		{
+-			connectCancelledByUser = true;
+-			LibFreeRDP.disconnect(session.getInstance());
++			disconnectSession();
+ 		}
+ 		else
+ 		{
+diff --git a/client/Android/Studio/freeRDPCore/src/main/res/layout/floating_toolbar.xml b/client/Android/Studio/freeRDPCore/src/main/res/layout/floating_toolbar.xml
+--- a/client/Android/Studio/freeRDPCore/src/main/res/layout/floating_toolbar.xml
++++ b/client/Android/Studio/freeRDPCore/src/main/res/layout/floating_toolbar.xml
+@@ -43,6 +43,15 @@
+             app:tint="#FFFFFF"
+             android:src="@drawable/ic_keyboard" />
+ 
++        <ImageButton
++            android:id="@+id/floating_toolbar_disconnect"
++            android:layout_width="32dp"
++            android:layout_height="32dp"
++            android:background="?android:attr/selectableItemBackground"
++            android:contentDescription="@string/menu_disconnect"
++            app:tint="#FFFFFF"
++            android:src="@drawable/ic_close" />
++
+     </LinearLayout>
+ 
+ </LinearLayout>
+diff --git a/client/Android/Studio/freeRDPCore/src/main/res/values/strings.xml b/client/Android/Studio/freeRDPCore/src/main/res/values/strings.xml
+--- a/client/Android/Studio/freeRDPCore/src/main/res/values/strings.xml
++++ b/client/Android/Studio/freeRDPCore/src/main/res/values/strings.xml
+@@ -24,6 +24,7 @@
+     <string name="menu_sys_keyboard">Keyboard</string>
+     <string name="menu_ext_keyboard">Function Keys</string>
+     <string name="menu_touch_pointer">Touch Pointer</string>
++    <string name="menu_disconnect">Disconnect</string>
+     <string name="kbd_win_key">Windows key</string>
+     <string name="tp_hscroll">Horizontal scroll</string>
+     <string name="tp_middle_click">Middle click</string>
