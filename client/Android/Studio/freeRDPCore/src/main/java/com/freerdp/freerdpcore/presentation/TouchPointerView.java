@@ -229,6 +229,12 @@ public class TouchPointerView extends FrameLayout
 
 		LayoutInflater.from(context).inflate(R.layout.touch_pointer, this, true);
 		cluster = findViewById(R.id.tp_cluster);
+		// Shrink the disc one size; scaling keeps every button's
+		// relative position and touch area proportional.
+		cluster.setPivotX(0);
+		cluster.setPivotY(0);
+		cluster.setScaleX(0.85f);
+		cluster.setScaleY(0.85f);
 		cursor = findViewById(R.id.tp_cursor);
 		vScroller.attach(findViewById(R.id.tp_scroll));
 		hScroller.attach(findViewById(R.id.tp_hscroll));
@@ -317,8 +323,8 @@ public class TouchPointerView extends FrameLayout
 
 	private void setClusterTranslation(float tx, float ty)
 	{
-		float maxX = getWidth() - cluster.getWidth();
-		float maxY = getHeight() - cluster.getHeight();
+		float maxX = getWidth() - cluster.getWidth() * cluster.getScaleX();
+		float maxY = getHeight() - cluster.getHeight() * cluster.getScaleY();
 		if (tx < 0)
 			tx = 0;
 		if (ty < 0)

@@ -461,7 +461,20 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	private boolean dragging = false;
  	private boolean holdDragging = false;
  
-@@ -270,13 +278,13 @@
+@@ -221,6 +229,12 @@
+ 
+ 		LayoutInflater.from(context).inflate(R.layout.touch_pointer, this, true);
+ 		cluster = findViewById(R.id.tp_cluster);
++		// Shrink the disc one size; scaling keeps every button's
++		// relative position and touch area proportional.
++		cluster.setPivotX(0);
++		cluster.setPivotY(0);
++		cluster.setScaleX(0.85f);
++		cluster.setScaleY(0.85f);
+ 		cursor = findViewById(R.id.tp_cursor);
+ 		vScroller.attach(findViewById(R.id.tp_scroll));
+ 		hScroller.attach(findViewById(R.id.tp_hscroll));
+@@ -270,13 +284,13 @@
  
  	public float[] getPointerPosition()
  	{
@@ -480,7 +493,18 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	private void sendLeft(boolean down)
-@@ -321,6 +329,30 @@
+@@ -309,8 +323,8 @@
+ 
+ 	private void setClusterTranslation(float tx, float ty)
+ 	{
+-		float maxX = getWidth() - cluster.getWidth();
+-		float maxY = getHeight() - cluster.getHeight();
++		float maxX = getWidth() - cluster.getWidth() * cluster.getScaleX();
++		float maxY = getHeight() - cluster.getHeight() * cluster.getScaleY();
+ 		if (tx < 0)
+ 			tx = 0;
+ 		if (ty < 0)
+@@ -321,6 +335,30 @@
  			ty = maxY;
  		cluster.setTranslationX(tx);
  		cluster.setTranslationY(ty);
@@ -511,7 +535,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
-@@ -435,8 +467,9 @@
+@@ -435,8 +473,9 @@
  			lp.width = s;
  			lp.height = s;
  			cursor.setLayoutParams(lp);
@@ -523,7 +547,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  			return;
  		}
  		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
-@@ -453,9 +486,10 @@
+@@ -453,9 +492,10 @@
  		lp.width = Math.round(width * scale);
  		lp.height = Math.round(height * scale);
  		cursor.setLayoutParams(lp);
@@ -537,107 +561,3 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	// touch pointer listener - triggered when an action field is hit
-diff --git a/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml b/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
---- a/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
-+++ b/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
-@@ -3,18 +3,18 @@
-     <dimen name="key_height">50dip</dimen>
- 
--    <dimen name="tp_button_radius">26dp</dimen>
--    <dimen name="tp_puck_radius">30dp</dimen>
--    <dimen name="tp_icon_radius">10dp</dimen>
--    <dimen name="tp_puck_icon_radius">12dp</dimen>
--    <dimen name="tp_cell_step">60dp</dimen>
-+    <dimen name="tp_button_radius">22dp</dimen>
-+    <dimen name="tp_puck_radius">26dp</dimen>
-+    <dimen name="tp_icon_radius">9dp</dimen>
-+    <dimen name="tp_puck_icon_radius">10dp</dimen>
-+    <dimen name="tp_cell_step">51dp</dimen>
- 
--    <dimen name="tp_button_size">52dp</dimen>
--    <dimen name="tp_close_size">40dp</dimen>
--    <dimen name="tp_puck_size">60dp</dimen>
--    <dimen name="tp_cluster_size">172dp</dimen>
--    <dimen name="tp_cursor_size">28dp</dimen>
--    <dimen name="tp_button_icon_padding">14dp</dimen>
--    <dimen name="tp_close_icon_padding">13dp</dimen>
--    <dimen name="tp_puck_icon_padding">16dp</dimen>
-+    <dimen name="tp_button_size">44dp</dimen>
-+    <dimen name="tp_close_size">34dp</dimen>
-+    <dimen name="tp_puck_size">51dp</dimen>
-+    <dimen name="tp_cluster_size">146dp</dimen>
-+    <dimen name="tp_cursor_size">24dp</dimen>
-+    <dimen name="tp_button_icon_padding">12dp</dimen>
-+    <dimen name="tp_close_icon_padding">11dp</dimen>
-+    <dimen name="tp_puck_icon_padding">14dp</dimen>
-     <dimen name="tp_elevation">3dp</dimen>
- </resources>
-diff --git a/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml b/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
---- a/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
-+++ b/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
-@@ -11,5 +11,5 @@
-         android:layout_width="@dimen/tp_button_size"
-         android:layout_height="@dimen/tp_button_size"
--        android:layout_marginStart="120dp"
-+        android:layout_marginStart="102dp"
-         android:layout_marginTop="0dp"
-         android:background="@drawable/bg_tp_circle"
-@@ -24,5 +24,5 @@
-         android:layout_width="@dimen/tp_button_size"
-         android:layout_height="@dimen/tp_button_size"
--        android:layout_marginStart="60dp"
-+        android:layout_marginStart="51dp"
-         android:layout_marginTop="0dp"
-         android:background="@drawable/bg_tp_circle"
-@@ -38,6 +38,6 @@
-         android:layout_width="@dimen/tp_close_size"
-         android:layout_height="@dimen/tp_close_size"
--        android:layout_marginStart="6dp"
--        android:layout_marginTop="66dp"
-+        android:layout_marginStart="5dp"
-+        android:layout_marginTop="48dp"
-         android:background="@drawable/bg_tp_circle"
-         android:elevation="@dimen/tp_elevation"
-@@ -51,6 +51,6 @@
-         android:layout_width="@dimen/tp_button_size"
-         android:layout_height="@dimen/tp_button_size"
--        android:layout_marginStart="120dp"
--        android:layout_marginTop="60dp"
-+        android:layout_marginStart="102dp"
-+        android:layout_marginTop="51dp"
-         android:background="@drawable/bg_tp_scroll"
-         android:elevation="@dimen/tp_elevation"
-@@ -65,5 +65,5 @@
-         android:layout_height="@dimen/tp_button_size"
-         android:layout_marginStart="0dp"
--        android:layout_marginTop="120dp"
-+        android:layout_marginTop="102dp"
-         android:background="@drawable/bg_tp_circle"
-         android:elevation="@dimen/tp_elevation"
-@@ -77,6 +77,6 @@
-         android:layout_width="@dimen/tp_button_size"
-         android:layout_height="@dimen/tp_button_size"
--        android:layout_marginStart="60dp"
--        android:layout_marginTop="120dp"
-+        android:layout_marginStart="51dp"
-+        android:layout_marginTop="102dp"
-         android:background="@drawable/bg_tp_scroll"
-         android:contentDescription="@string/tp_hscroll"
-@@ -91,6 +91,6 @@
-         android:layout_width="@dimen/tp_button_size"
-         android:layout_height="@dimen/tp_button_size"
--        android:layout_marginStart="120dp"
--        android:layout_marginTop="120dp"
-+        android:layout_marginStart="102dp"
-+        android:layout_marginTop="102dp"
-         android:background="@drawable/bg_tp_circle"
-         android:contentDescription="@string/menu_sys_keyboard"
-@@ -105,6 +105,6 @@
-         android:layout_width="@dimen/tp_puck_size"
-         android:layout_height="@dimen/tp_puck_size"
--        android:layout_marginStart="56dp"
--        android:layout_marginTop="56dp"
-+        android:layout_marginStart="48dp"
-+        android:layout_marginTop="48dp"
-         android:background="@drawable/bg_tp_circle"
-         android:backgroundTint="@color/tp_accent"
