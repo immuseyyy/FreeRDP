@@ -53,11 +53,10 @@ public class TouchPointerView extends FrameLayout
 
 	// puck drag state
 	private float downRawX, downRawY, startTransX, startTransY;
-	// Anchor flip: the puck never moves; near the right/bottom edge
+	// Anchor flip: the puck never moves; at the right/bottom edge
 	// the hotspot swaps to the opposite corner of the cluster and
 	// the side buttons mirror, so every corner stays reachable.
 	private boolean flipX = false, flipY = false;
-	private float flipProgressX = 0f, flipProgressY = 0f;
 	private float cursorOffsetX, cursorOffsetY;
 	private final java.util.Map<View, int[]> buttonHome = new java.util.HashMap<>();
 	private boolean dragging = false;
@@ -295,8 +294,8 @@ public class TouchPointerView extends FrameLayout
 	// click hotspot == cursor tip == the anchored cluster corner
 	private int[] hotspot()
 	{
-		int x = (int)(cluster.getX() + flipProgressX * (cluster.getWidth() - 1));
-		int y = (int)(cluster.getY() + flipProgressY * (cluster.getHeight() - 1));
+		int x = (int)cluster.getX() + (flipX ? cluster.getWidth() - 1 : 0);
+		int y = (int)cluster.getY() + (flipY ? cluster.getHeight() - 1 : 0);
 		return new int[] { x, y };
 	}
 
@@ -320,8 +319,8 @@ public class TouchPointerView extends FrameLayout
 	{
 		if (cursor == null || cluster == null)
 			return;
-		cursor.setTranslationX(cursorOffsetX + flipProgressX * (cluster.getWidth() - 1));
-		cursor.setTranslationY(cursorOffsetY + flipProgressY * (cluster.getHeight() - 1));
+		cursor.setTranslationX(cursorOffsetX + (flipX ? cluster.getWidth() - 1 : 0));
+		cursor.setTranslationY(cursorOffsetY + (flipY ? cluster.getHeight() - 1 : 0));
 	}
 
 	private void sendLeft(boolean down)
@@ -366,27 +365,22 @@ public class TouchPointerView extends FrameLayout
 			ty = maxY;
 		cluster.setTranslationX(tx);
 		cluster.setTranslationY(ty);
-		// In the last cluster-width before the edge, slide the
-		// hotspot along the cluster edge to the opposite corner,
-		// so no screen area is skipped by a jump. Buttons mirror
-		// once the hotspot passes the halfway point.
-		float zoneX = cluster.getWidth();
-		float zoneY = cluster.getHeight();
-		flipProgressX = maxX > 0 ? (tx - (maxX - zoneX)) / zoneX : 0f;
-		flipProgressY = maxY > 0 ? (ty - (maxY - zoneY)) / zoneY : 0f;
-		flipProgressX = Math.max(0f, Math.min(1f, flipProgressX));
-		flipProgressY = Math.max(0f, Math.min(1f, flipProgressY));
-		boolean newFlipX = flipProgressX > 0.5f;
-		boolean newFlipY = flipProgressY > 0.5f;
+		// Flip at the edge. Flip back only after dragging a full
+		// cluster width away from it: by then the hotspot has
+		// covered the strip the flip jumped over, so no screen
+		// area is left unreachable.
+		float edge = 2 * density;
+		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() : tx >= maxX - edge;
+		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() : ty >= maxY - edge;
+		if (maxX <= 0)
+			newFlipX = false;
+		if (maxY <= 0)
+			newFlipY = false;
 		if (newFlipX != flipX || newFlipY != flipY)
 		{
 			flipX = newFlipX;
 			flipY = newFlipY;
 			applyFlip();
-		}
-		else
-		{
-			updateCursorTranslation();
 		}
 	}
 
