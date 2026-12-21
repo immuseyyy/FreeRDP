@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disconnect plug icon, drawn for this fork in the style of common
+     open-source disconnect icons (plug separated from socket). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.34,10.30 A5.2,5.2 0 0 0 13.70,17.66 Z M10.30,6.34 A5.2,5.2 0 0 1 17.66,13.70 Z M7.62,11.58 L10.16,9.03 A0.8,0.8 0 0 1 11.29,10.16 L8.75,12.71 Z M11.29,15.25 L13.84,12.71 A0.8,0.8 0 0 1 14.97,13.84 L12.42,16.38 Z M3.90,18.89 L7.01,15.78 L8.22,16.99 L5.11,20.10 A0.85,0.85 0 0 1 3.90,18.89 Z M15.78,7.01 L18.89,3.90 A0.85,0.85 0 0 1 20.10,5.11 L16.99,8.22 Z" />
+</vector>
