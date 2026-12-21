@@ -39,7 +39,26 @@ jobs:
           done
           "$SDKMANAGER" --list_installed || true
 
-      - name: Build aFreeRDP qa APK (arm64-v8a, debug-signed)
+      - name: Restore release signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AFREERDP_IME_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.AFREERDP_IME_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.AFREERDP_IME_KEY_PASSWORD }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_BASE64"
+          test -n "$STORE_PASSWORD"
+          test -n "$KEY_PASSWORD"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/afreerdp-ime.p12"
+          mkdir -p "$HOME/.gradle"
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/afreerdp-ime.p12"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=afreerdp-ime"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$HOME/.gradle/gradle.properties"
+
+      - name: Build aFreeRDP qa APK (arm64-v8a, release-signed)
         working-directory: client/Android/Studio
         run: ./gradlew :aFreeRDP:assembleQa --stacktrace
 
@@ -48,6 +67,12 @@ jobs:
           mkdir -p dist
           find client/Android/Studio/aFreeRDP/build/outputs/apk -name '*.apk' -exec cp -v {} dist/ \;
           ls -la dist
+
+      - name: Verify APK signature
+        run: |
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
