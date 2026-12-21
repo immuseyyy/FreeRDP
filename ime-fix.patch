@@ -449,10 +449,10 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  
  	// puck drag state
  	private float downRawX, downRawY, startTransX, startTransY;
-+	// Hotspot position. Near the right/bottom edges it keeps moving past
-+	// the point where the button cluster itself stops, so the pointer can
-+	// reach the far edges of the screen instead of stopping a whole
-+	// cluster-width short of them.
++	// Hotspot position. It sits a little above-left of the cluster and
++	// moves faster than the cluster towards the right/bottom, so the
++	// pointer reaches every edge while the cluster stays fully on
++	// screen and the puck stays under the finger.
 +	private float pointerX, pointerY;
 +	// Cursor bitmap hotspot offset, combined with the edge overshoot
 +	// below so the drawn cursor follows the hotspot to the edge.
@@ -460,7 +460,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	private boolean dragging = false;
  	private boolean holdDragging = false;
  
-@@ -270,13 +278,15 @@
+@@ -270,13 +278,13 @@
  
  	public float[] getPointerPosition()
  	{
@@ -471,9 +471,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +		return new float[] { pointerX, pointerY };
 +	}
 +
-+	// click hotspot == cursor tip, in overlay coords. It sits on the
-+	// cluster's top-left corner until the cluster hits the right/bottom
-+	// edge, then continues to the edge on its own.
++	// click hotspot == cursor tip, in overlay coords
  	private int[] hotspot()
  	{
 -		return new int[] { (int)cluster.getX(), (int)cluster.getY() };
@@ -481,35 +479,25 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	private void sendLeft(boolean down)
-@@ -309,18 +319,32 @@
- 
- 	private void setClusterTranslation(float tx, float ty)
- 	{
--		float maxX = getWidth() - cluster.getWidth();
--		float maxY = getHeight() - cluster.getHeight();
-+		// The hotspot may travel the full width/height of the overlay.
- 		if (tx < 0)
- 			tx = 0;
- 		if (ty < 0)
- 			ty = 0;
--		if (maxX > 0 && tx > maxX)
--			tx = maxX;
--		if (maxY > 0 && ty > maxY)
--			ty = maxY;
--		cluster.setTranslationX(tx);
--		cluster.setTranslationY(ty);
-+		if (getWidth() > 0 && tx > getWidth() - 1)
-+			tx = getWidth() - 1;
-+		if (getHeight() > 0 && ty > getHeight() - 1)
-+			ty = getHeight() - 1;
-+		pointerX = tx;
-+		pointerY = ty;
-+		// The cluster itself stays fully on screen so every button
-+		// remains reachable; only the hotspot passes it at the edges.
-+		float maxX = getWidth() - cluster.getWidth();
-+		float maxY = getHeight() - cluster.getHeight();
-+		cluster.setTranslationX(maxX > 0 ? Math.min(tx, maxX) : tx);
-+		cluster.setTranslationY(maxY > 0 ? Math.min(ty, maxY) : ty);
+@@ -321,6 +329,30 @@
+ 			ty = maxY;
+ 		cluster.setTranslationX(tx);
+ 		cluster.setTranslationY(ty);
++		// Map the cluster's travel range onto the full overlay: the
++		// hotspot starts a little above-left of the cluster's corner
++		// and gains on the cluster as it moves right/down, reaching
++		// the far edges exactly when the cluster reaches its limit.
++		float offset = 12 * density;
++		pointerX = maxX > 0 ? -offset + tx * (getWidth() - 1 + offset) / maxX : tx;
++		pointerY = maxY > 0 ? -offset + ty * (getHeight() - 1 + offset) / maxY : ty;
++		if (pointerX < 0)
++			pointerX = 0;
++		if (pointerY < 0)
++			pointerY = 0;
++		if (getWidth() > 0 && pointerX > getWidth() - 1)
++			pointerX = getWidth() - 1;
++		if (getHeight() > 0 && pointerY > getHeight() - 1)
++			pointerY = getHeight() - 1;
 +		updateCursorTranslation();
 +	}
 +
@@ -522,27 +510,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
-@@ -334,7 +358,7 @@
- 		}
- 		else
- 		{
--			setClusterTranslation(cluster.getTranslationX(), cluster.getTranslationY());
-+			setClusterTranslation(pointerX, pointerY);
- 		}
- 	}
- 
-@@ -345,8 +369,8 @@
- 			case MotionEvent.ACTION_DOWN:
- 				downRawX = e.getRawX();
- 				downRawY = e.getRawY();
--				startTransX = cluster.getTranslationX();
--				startTransY = cluster.getTranslationY();
-+				startTransX = pointerX;
-+				startTransY = pointerY;
- 				dragging = false;
- 				holdDragging = false;
- 				uiHandler.postDelayed(longPress, LONG_PRESS_MS);
-@@ -435,8 +459,9 @@
+@@ -435,8 +467,9 @@
  			lp.width = s;
  			lp.height = s;
  			cursor.setLayoutParams(lp);
@@ -554,7 +522,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  			return;
  		}
  		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
-@@ -453,9 +478,10 @@
+@@ -453,9 +486,10 @@
  		lp.width = Math.round(width * scale);
  		lp.height = Math.round(height * scale);
  		cursor.setLayoutParams(lp);
@@ -568,3 +536,123 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	// touch pointer listener - triggered when an action field is hit
+diff --git a/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml b/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
+--- a/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
++++ b/client/Android/Studio/freeRDPCore/src/main/res/values/dimens.xml
+@@ -2,19 +2,19 @@
+ <resources>
+     <dimen name="key_height">50dip</dimen>
+ 
+-    <dimen name="tp_button_radius">26dp</dimen>
+-    <dimen name="tp_puck_radius">30dp</dimen>
+-    <dimen name="tp_icon_radius">10dp</dimen>
+-    <dimen name="tp_puck_icon_radius">12dp</dimen>
+-    <dimen name="tp_cell_step">60dp</dimen>
++    <dimen name="tp_button_radius">22dp</dimen>
++    <dimen name="tp_puck_radius">26dp</dimen>
++    <dimen name="tp_icon_radius">9dp</dimen>
++    <dimen name="tp_puck_icon_radius">10dp</dimen>
++    <dimen name="tp_cell_step">51dp</dimen>
+ 
+-    <dimen name="tp_button_size">52dp</dimen>
+-    <dimen name="tp_close_size">40dp</dimen>
+-    <dimen name="tp_puck_size">60dp</dimen>
+-    <dimen name="tp_cluster_size">172dp</dimen>
+-    <dimen name="tp_cursor_size">28dp</dimen>
+-    <dimen name="tp_button_icon_padding">14dp</dimen>
+-    <dimen name="tp_close_icon_padding">13dp</dimen>
+-    <dimen name="tp_puck_icon_padding">16dp</dimen>
++    <dimen name="tp_button_size">44dp</dimen>
++    <dimen name="tp_close_size">34dp</dimen>
++    <dimen name="tp_puck_size">51dp</dimen>
++    <dimen name="tp_cluster_size">146dp</dimen>
++    <dimen name="tp_cursor_size">24dp</dimen>
++    <dimen name="tp_button_icon_padding">12dp</dimen>
++    <dimen name="tp_close_icon_padding">11dp</dimen>
++    <dimen name="tp_puck_icon_padding">14dp</dimen>
+     <dimen name="tp_elevation">3dp</dimen>
+ </resources>diff --git a/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml b/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
+--- a/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
++++ b/client/Android/Studio/freeRDPCore/src/main/res/layout/touch_pointer.xml
+@@ -10,7 +10,7 @@
+         android:id="@+id/tp_rclick"
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+-        android:layout_marginStart="120dp"
++        android:layout_marginStart="102dp"
+         android:layout_marginTop="0dp"
+         android:background="@drawable/bg_tp_circle"
+         android:elevation="@dimen/tp_elevation"
+@@ -23,7 +23,7 @@
+         android:id="@+id/tp_mclick"
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+-        android:layout_marginStart="60dp"
++        android:layout_marginStart="51dp"
+         android:layout_marginTop="0dp"
+         android:background="@drawable/bg_tp_circle"
+         android:contentDescription="@string/tp_middle_click"
+@@ -37,8 +37,8 @@
+         android:id="@+id/tp_close"
+         android:layout_width="@dimen/tp_close_size"
+         android:layout_height="@dimen/tp_close_size"
+-        android:layout_marginStart="6dp"
+-        android:layout_marginTop="66dp"
++        android:layout_marginStart="5dp"
++        android:layout_marginTop="48dp"
+         android:background="@drawable/bg_tp_circle"
+         android:elevation="@dimen/tp_elevation"
+         android:padding="@dimen/tp_close_icon_padding"
+@@ -50,8 +50,8 @@
+         android:id="@+id/tp_scroll"
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+-        android:layout_marginStart="120dp"
+-        android:layout_marginTop="60dp"
++        android:layout_marginStart="102dp"
++        android:layout_marginTop="51dp"
+         android:background="@drawable/bg_tp_scroll"
+         android:elevation="@dimen/tp_elevation"
+         android:padding="@dimen/tp_button_icon_padding"
+@@ -64,7 +64,7 @@
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+         android:layout_marginStart="0dp"
+-        android:layout_marginTop="120dp"
++        android:layout_marginTop="102dp"
+         android:background="@drawable/bg_tp_circle"
+         android:elevation="@dimen/tp_elevation"
+         android:padding="@dimen/tp_button_icon_padding"
+@@ -76,8 +76,8 @@
+         android:id="@+id/tp_hscroll"
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+-        android:layout_marginStart="60dp"
+-        android:layout_marginTop="120dp"
++        android:layout_marginStart="51dp"
++        android:layout_marginTop="102dp"
+         android:background="@drawable/bg_tp_scroll"
+         android:contentDescription="@string/tp_hscroll"
+         android:elevation="@dimen/tp_elevation"
+@@ -90,8 +90,8 @@
+         android:id="@+id/tp_keyboard"
+         android:layout_width="@dimen/tp_button_size"
+         android:layout_height="@dimen/tp_button_size"
+-        android:layout_marginStart="120dp"
+-        android:layout_marginTop="120dp"
++        android:layout_marginStart="102dp"
++        android:layout_marginTop="102dp"
+         android:background="@drawable/bg_tp_circle"
+         android:contentDescription="@string/menu_sys_keyboard"
+         android:elevation="@dimen/tp_elevation"
+@@ -104,8 +104,8 @@
+         android:id="@+id/tp_puck"
+         android:layout_width="@dimen/tp_puck_size"
+         android:layout_height="@dimen/tp_puck_size"
+-        android:layout_marginStart="56dp"
+-        android:layout_marginTop="56dp"
++        android:layout_marginStart="48dp"
++        android:layout_marginTop="48dp"
+         android:background="@drawable/bg_tp_circle"
+         android:backgroundTint="@color/tp_accent"
+         android:elevation="@dimen/tp_elevation"

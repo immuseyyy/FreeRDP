@@ -53,10 +53,10 @@ public class TouchPointerView extends FrameLayout
 
 	// puck drag state
 	private float downRawX, downRawY, startTransX, startTransY;
-	// Hotspot position. Near the right/bottom edges it keeps moving past
-	// the point where the button cluster itself stops, so the pointer can
-	// reach the far edges of the screen instead of stopping a whole
-	// cluster-width short of them.
+	// Hotspot position. It sits a little above-left of the cluster and
+	// moves faster than the cluster towards the right/bottom, so the
+	// pointer reaches every edge while the cluster stays fully on
+	// screen and the puck stays under the finger.
 	private float pointerX, pointerY;
 	// Cursor bitmap hotspot offset, combined with the edge overshoot
 	// below so the drawn cursor follows the hotspot to the edge.
@@ -281,9 +281,7 @@ public class TouchPointerView extends FrameLayout
 		return new float[] { pointerX, pointerY };
 	}
 
-	// click hotspot == cursor tip, in overlay coords. It sits on the
-	// cluster's top-left corner until the cluster hits the right/bottom
-	// edge, then continues to the edge on its own.
+	// click hotspot == cursor tip, in overlay coords
 	private int[] hotspot()
 	{
 		return new int[] { (int)pointerX, (int)pointerY };
@@ -319,23 +317,33 @@ public class TouchPointerView extends FrameLayout
 
 	private void setClusterTranslation(float tx, float ty)
 	{
-		// The hotspot may travel the full width/height of the overlay.
+		float maxX = getWidth() - cluster.getWidth();
+		float maxY = getHeight() - cluster.getHeight();
 		if (tx < 0)
 			tx = 0;
 		if (ty < 0)
 			ty = 0;
-		if (getWidth() > 0 && tx > getWidth() - 1)
-			tx = getWidth() - 1;
-		if (getHeight() > 0 && ty > getHeight() - 1)
-			ty = getHeight() - 1;
-		pointerX = tx;
-		pointerY = ty;
-		// The cluster itself stays fully on screen so every button
-		// remains reachable; only the hotspot passes it at the edges.
-		float maxX = getWidth() - cluster.getWidth();
-		float maxY = getHeight() - cluster.getHeight();
-		cluster.setTranslationX(maxX > 0 ? Math.min(tx, maxX) : tx);
-		cluster.setTranslationY(maxY > 0 ? Math.min(ty, maxY) : ty);
+		if (maxX > 0 && tx > maxX)
+			tx = maxX;
+		if (maxY > 0 && ty > maxY)
+			ty = maxY;
+		cluster.setTranslationX(tx);
+		cluster.setTranslationY(ty);
+		// Map the cluster's travel range onto the full overlay: the
+		// hotspot starts a little above-left of the cluster's corner
+		// and gains on the cluster as it moves right/down, reaching
+		// the far edges exactly when the cluster reaches its limit.
+		float offset = 12 * density;
+		pointerX = maxX > 0 ? -offset + tx * (getWidth() - 1 + offset) / maxX : tx;
+		pointerY = maxY > 0 ? -offset + ty * (getHeight() - 1 + offset) / maxY : ty;
+		if (pointerX < 0)
+			pointerX = 0;
+		if (pointerY < 0)
+			pointerY = 0;
+		if (getWidth() > 0 && pointerX > getWidth() - 1)
+			pointerX = getWidth() - 1;
+		if (getHeight() > 0 && pointerY > getHeight() - 1)
+			pointerY = getHeight() - 1;
 		updateCursorTranslation();
 	}
 
@@ -358,7 +366,7 @@ public class TouchPointerView extends FrameLayout
 		}
 		else
 		{
-			setClusterTranslation(pointerX, pointerY);
+			setClusterTranslation(cluster.getTranslationX(), cluster.getTranslationY());
 		}
 	}
 
@@ -369,8 +377,8 @@ public class TouchPointerView extends FrameLayout
 			case MotionEvent.ACTION_DOWN:
 				downRawX = e.getRawX();
 				downRawY = e.getRawY();
-				startTransX = pointerX;
-				startTransY = pointerY;
+				startTransX = cluster.getTranslationX();
+				startTransY = cluster.getTranslationY();
 				dragging = false;
 				holdDragging = false;
 				uiHandler.postDelayed(longPress, LONG_PRESS_MS);
