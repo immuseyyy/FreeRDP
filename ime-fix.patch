@@ -443,3 +443,89 @@ new file mode 100644
 +        android:fillColor="#FFFFFFFF"
 +        android:pathData="M6.34,10.30 A5.2,5.2 0 0 0 13.70,17.66 Z M10.30,6.34 A5.2,5.2 0 0 1 17.66,13.70 Z M7.62,11.58 L10.16,9.03 A0.8,0.8 0 0 1 11.29,10.16 L8.75,12.71 Z M11.29,15.25 L13.84,12.71 A0.8,0.8 0 0 1 14.97,13.84 L12.42,16.38 Z M3.90,18.89 L7.01,15.78 L8.22,16.99 L5.11,20.10 A0.85,0.85 0 0 1 3.90,18.89 Z M15.78,7.01 L18.89,3.90 A0.85,0.85 0 0 1 20.10,5.11 L16.99,8.22 Z" />
 +</vector>
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
+@@ -53,6 +53,10 @@
+ 
+ 	// puck drag state
+ 	private float downRawX, downRawY, startTransX, startTransY;
++	// Hotspot: a little above-left of the cluster, gaining on it
++	// towards the right/bottom so every edge is reachable.
++	private float pointerX, pointerY;
++	private float cursorOffsetX, cursorOffsetY;
+ 	private boolean dragging = false;
+ 	private boolean holdDragging = false;
+ 
+@@ -270,13 +274,13 @@
+ 
+ 	public float[] getPointerPosition()
+ 	{
+-		return new float[] { cluster.getX(), cluster.getY() };
+-	}
+-
+-	// click hotspot == cursor tip == cluster top-left corner, in overlay coords
++		return new float[] { pointerX, pointerY };
++	}
++
++	// click hotspot == cursor tip, in overlay coords
+ 	private int[] hotspot()
+ 	{
+-		return new int[] { (int)cluster.getX(), (int)cluster.getY() };
++		return new int[] { (int)pointerX, (int)pointerY };
+ 	}
+ 
+ 	private void sendLeft(boolean down)
+@@ -321,6 +325,26 @@
+ 			ty = maxY;
+ 		cluster.setTranslationX(tx);
+ 		cluster.setTranslationY(ty);
++		float offset = 12 * density;
++		pointerX = maxX > 0 ? -offset + tx * (getWidth() - 1 + offset) / maxX : tx;
++		pointerY = maxY > 0 ? -offset + ty * (getHeight() - 1 + offset) / maxY : ty;
++		if (pointerX < 0)
++			pointerX = 0;
++		if (pointerY < 0)
++			pointerY = 0;
++		if (getWidth() > 0 && pointerX > getWidth() - 1)
++			pointerX = getWidth() - 1;
++		if (getHeight() > 0 && pointerY > getHeight() - 1)
++			pointerY = getHeight() - 1;
++		updateCursorTranslation();
++	}
++
++	private void updateCursorTranslation()
++	{
++		if (cursor == null || cluster == null)
++			return;
++		cursor.setTranslationX(cursorOffsetX + pointerX - cluster.getTranslationX());
++		cursor.setTranslationY(cursorOffsetY + pointerY - cluster.getTranslationY());
+ 	}
+ 
+ 	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
+@@ -435,8 +459,9 @@
+ 			lp.width = s;
+ 			lp.height = s;
+ 			cursor.setLayoutParams(lp);
+-			cursor.setTranslationX(0);
+-			cursor.setTranslationY(0);
++			cursorOffsetX = 0;
++			cursorOffsetY = 0;
++			updateCursorTranslation();
+ 			return;
+ 		}
+ 		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
+@@ -453,9 +478,10 @@
+ 		lp.width = Math.round(width * scale);
+ 		lp.height = Math.round(height * scale);
+ 		cursor.setLayoutParams(lp);
+-		// place the bitmap hotspot pixel on the cluster's top-left corner (0,0)
+-		cursor.setTranslationX(-hotX * scale);
+-		cursor.setTranslationY(-hotY * scale);
++		// place the bitmap hotspot pixel on the pointer hotspot
++		cursorOffsetX = -hotX * scale;
++		cursorOffsetY = -hotY * scale;
++		updateCursorTranslation();
+ 	}
+ 
+ 	// touch pointer listener - triggered when an action field is hit
