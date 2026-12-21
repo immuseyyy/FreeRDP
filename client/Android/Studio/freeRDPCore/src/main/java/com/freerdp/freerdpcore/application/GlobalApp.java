@@ -138,30 +138,6 @@ public class GlobalApp extends Application implements LibFreeRDP.EventListener
 	{
 		super.onCreate();
 
-		// Temporary crash diagnostics: write Java crashes to a file
-		// in the app external files dir for the user to send back.
-		final Thread.UncaughtExceptionHandler previous =
-		    Thread.getDefaultUncaughtExceptionHandler();
-		Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-			try
-			{
-				java.io.File dir = getExternalFilesDir(null);
-				if (dir != null)
-				{
-					java.io.PrintWriter out = new java.io.PrintWriter(
-					    new java.io.FileWriter(new java.io.File(dir, "crash.txt"), true));
-					out.println("=== " + new java.util.Date() + " thread=" + thread.getName());
-					error.printStackTrace(out);
-					out.close();
-				}
-			}
-			catch (Exception ignored)
-			{
-			}
-			if (previous != null)
-				previous.uncaughtException(thread, error);
-		});
-
 		/* Initialize preferences. */
 		ApplicationSettingsActivity.get(this);
 		AppCompatDelegate.setDefaultNightMode(ApplicationSettingsActivity.getNightMode(this));
