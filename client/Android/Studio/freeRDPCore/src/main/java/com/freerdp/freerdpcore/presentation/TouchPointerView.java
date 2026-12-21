@@ -53,6 +53,14 @@ public class TouchPointerView extends FrameLayout
 
 	// puck drag state
 	private float downRawX, downRawY, startTransX, startTransY;
+	// Hotspot position. Near the right/bottom edges it keeps moving past
+	// the point where the button cluster itself stops, so the pointer can
+	// reach the far edges of the screen instead of stopping a whole
+	// cluster-width short of them.
+	private float pointerX, pointerY;
+	// Cursor bitmap hotspot offset, combined with the edge overshoot
+	// below so the drawn cursor follows the hotspot to the edge.
+	private float cursorOffsetX, cursorOffsetY;
 	private boolean dragging = false;
 	private boolean holdDragging = false;
 
@@ -270,13 +278,15 @@ public class TouchPointerView extends FrameLayout
 
 	public float[] getPointerPosition()
 	{
-		return new float[] { cluster.getX(), cluster.getY() };
+		return new float[] { pointerX, pointerY };
 	}
 
-	// click hotspot == cursor tip == cluster top-left corner, in overlay coords
+	// click hotspot == cursor tip, in overlay coords. It sits on the
+	// cluster's top-left corner until the cluster hits the right/bottom
+	// edge, then continues to the edge on its own.
 	private int[] hotspot()
 	{
-		return new int[] { (int)cluster.getX(), (int)cluster.getY() };
+		return new int[] { (int)pointerX, (int)pointerY };
 	}
 
 	private void sendLeft(boolean down)
@@ -309,18 +319,32 @@ public class TouchPointerView extends FrameLayout
 
 	private void setClusterTranslation(float tx, float ty)
 	{
-		float maxX = getWidth() - cluster.getWidth();
-		float maxY = getHeight() - cluster.getHeight();
+		// The hotspot may travel the full width/height of the overlay.
 		if (tx < 0)
 			tx = 0;
 		if (ty < 0)
 			ty = 0;
-		if (maxX > 0 && tx > maxX)
-			tx = maxX;
-		if (maxY > 0 && ty > maxY)
-			ty = maxY;
-		cluster.setTranslationX(tx);
-		cluster.setTranslationY(ty);
+		if (getWidth() > 0 && tx > getWidth() - 1)
+			tx = getWidth() - 1;
+		if (getHeight() > 0 && ty > getHeight() - 1)
+			ty = getHeight() - 1;
+		pointerX = tx;
+		pointerY = ty;
+		// The cluster itself stays fully on screen so every button
+		// remains reachable; only the hotspot passes it at the edges.
+		float maxX = getWidth() - cluster.getWidth();
+		float maxY = getHeight() - cluster.getHeight();
+		cluster.setTranslationX(maxX > 0 ? Math.min(tx, maxX) : tx);
+		cluster.setTranslationY(maxY > 0 ? Math.min(ty, maxY) : ty);
+		updateCursorTranslation();
+	}
+
+	private void updateCursorTranslation()
+	{
+		if (cursor == null)
+			return;
+		cursor.setTranslationX(cursorOffsetX + pointerX - cluster.getTranslationX());
+		cursor.setTranslationY(cursorOffsetY + pointerY - cluster.getTranslationY());
 	}
 
 	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
@@ -334,7 +358,7 @@ public class TouchPointerView extends FrameLayout
 		}
 		else
 		{
-			setClusterTranslation(cluster.getTranslationX(), cluster.getTranslationY());
+			setClusterTranslation(pointerX, pointerY);
 		}
 	}
 
@@ -345,8 +369,8 @@ public class TouchPointerView extends FrameLayout
 			case MotionEvent.ACTION_DOWN:
 				downRawX = e.getRawX();
 				downRawY = e.getRawY();
-				startTransX = cluster.getTranslationX();
-				startTransY = cluster.getTranslationY();
+				startTransX = pointerX;
+				startTransY = pointerY;
 				dragging = false;
 				holdDragging = false;
 				uiHandler.postDelayed(longPress, LONG_PRESS_MS);
@@ -435,8 +459,9 @@ public class TouchPointerView extends FrameLayout
 			lp.width = s;
 			lp.height = s;
 			cursor.setLayoutParams(lp);
-			cursor.setTranslationX(0);
-			cursor.setTranslationY(0);
+			cursorOffsetX = 0;
+			cursorOffsetY = 0;
+			updateCursorTranslation();
 			return;
 		}
 		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
@@ -453,9 +478,10 @@ public class TouchPointerView extends FrameLayout
 		lp.width = Math.round(width * scale);
 		lp.height = Math.round(height * scale);
 		cursor.setLayoutParams(lp);
-		// place the bitmap hotspot pixel on the cluster's top-left corner (0,0)
-		cursor.setTranslationX(-hotX * scale);
-		cursor.setTranslationY(-hotY * scale);
+		// place the bitmap hotspot pixel on the pointer hotspot
+		cursorOffsetX = -hotX * scale;
+		cursorOffsetY = -hotY * scale;
+		updateCursorTranslation();
 	}
 
 	// touch pointer listener - triggered when an action field is hit
