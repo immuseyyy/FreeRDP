@@ -561,3 +561,37 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	// touch pointer listener - triggered when an action field is hit
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
+@@ -138,6 +138,30 @@
+ 	{
+ 		super.onCreate();
+ 
++		// Temporary crash diagnostics: write Java crashes to a file
++		// in the app external files dir for the user to send back.
++		final Thread.UncaughtExceptionHandler previous =
++		    Thread.getDefaultUncaughtExceptionHandler();
++		Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
++			try
++			{
++				java.io.File dir = getExternalFilesDir(null);
++				if (dir != null)
++				{
++					java.io.PrintWriter out = new java.io.PrintWriter(
++					    new java.io.FileWriter(new java.io.File(dir, "crash.txt"), true));
++					out.println("=== " + new java.util.Date() + " thread=" + thread.getName());
++					error.printStackTrace(out);
++					out.close();
++				}
++			}
++			catch (Exception ignored)
++			{
++			}
++			if (previous != null)
++				previous.uncaughtException(thread, error);
++		});
++
+ 		/* Initialize preferences. */
+ 		ApplicationSettingsActivity.get(this);
+ 		AppCompatDelegate.setDefaultNightMode(ApplicationSettingsActivity.getNightMode(this));
