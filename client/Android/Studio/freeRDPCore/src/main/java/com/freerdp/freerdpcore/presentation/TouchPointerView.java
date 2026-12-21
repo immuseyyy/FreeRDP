@@ -57,6 +57,7 @@ public class TouchPointerView extends FrameLayout
 	// towards the right/bottom so every edge is reachable.
 	private float pointerX, pointerY;
 	private float cursorOffsetX, cursorOffsetY;
+	private float lastDirX = -0.7071f, lastDirY = -0.7071f;
 	private boolean dragging = false;
 	private boolean holdDragging = false;
 
@@ -336,29 +337,39 @@ public class TouchPointerView extends FrameLayout
 			pointerX = getWidth() - 1;
 		if (getHeight() > 0 && pointerY > getHeight() - 1)
 			pointerY = getHeight() - 1;
-		// Keep the hotspot on the cluster perimeter: if the mapped
-		// point falls inside the cluster, push it out through the
-		// nearest edge so the arrow never crosses the disc.
+		// Keep the hotspot outside the disc on a smooth ellipse
+		// around it: if the mapped point falls inside, push it out
+		// along the ray from the disc centre. The direction is
+		// smoothed so crossing the centre does not make it jump.
 		float m = 14 * density;
-		float rx = pointerX - tx;
-		float ry = pointerY - ty;
-		float cw = cluster.getWidth();
-		float ch = cluster.getHeight();
-		if (rx > -m && rx < cw + m && ry > -m && ry < ch + m)
+		float cx = tx + cluster.getWidth() / 2f;
+		float cy = ty + cluster.getHeight() / 2f;
+		float a = cluster.getWidth() / 2f + m;
+		float b = cluster.getHeight() / 2f + m;
+		float dx = pointerX - cx;
+		float dy = pointerY - cy;
+		float q = (dx * dx) / (a * a) + (dy * dy) / (b * b);
+		if (q < 1f)
 		{
-			float dLeft = rx + m;
-			float dRight = cw + m - rx;
-			float dTop = ry + m;
-			float dBottom = ch + m - ry;
-			float dMin = Math.min(Math.min(dLeft, dRight), Math.min(dTop, dBottom));
-			if (dMin == dLeft)
-				pointerX = tx - m;
-			else if (dMin == dRight)
-				pointerX = tx + cw + m;
-			else if (dMin == dTop)
-				pointerY = ty - m;
-			else
-				pointerY = ty + ch + m;
+			float len = (float)Math.sqrt(dx * dx + dy * dy);
+			if (len > 4 * density)
+			{
+				float ndx = dx / len;
+				float ndy = dy / len;
+				float alpha = Math.min(1f, len / (40 * density));
+				lastDirX += (ndx - lastDirX) * alpha;
+				lastDirY += (ndy - lastDirY) * alpha;
+				float dl = (float)Math.sqrt(lastDirX * lastDirX + lastDirY * lastDirY);
+				if (dl > 0.001f)
+				{
+					lastDirX /= dl;
+					lastDirY /= dl;
+				}
+			}
+			float s = 1f / (float)Math.sqrt((lastDirX * lastDirX) / (a * a) +
+			                                (lastDirY * lastDirY) / (b * b));
+			pointerX = cx + lastDirX * s;
+			pointerY = cy + lastDirY * s;
 			if (pointerX < 0)
 				pointerX = 0;
 			if (pointerY < 0)
