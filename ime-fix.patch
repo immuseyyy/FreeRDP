@@ -523,7 +523,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	private void sendLeft(boolean down)
-@@ -321,6 +365,23 @@
+@@ -321,6 +365,24 @@
  			ty = maxY;
  		cluster.setTranslationX(tx);
  		cluster.setTranslationY(ty);
@@ -532,8 +532,9 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +		// covered the strip the flip jumped over, so no screen
 +		// area is left unreachable.
 +		float edge = 2 * density;
-+		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() : tx >= maxX - edge;
-+		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() : ty >= maxY - edge;
++		float late = 24 * density;
++		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() - late : tx >= maxX - edge;
++		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() - late : ty >= maxY - edge;
 +		if (maxX <= 0)
 +			newFlipX = false;
 +		if (maxY <= 0)
@@ -547,7 +548,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
-@@ -435,8 +496,9 @@
+@@ -435,8 +497,9 @@
  			lp.width = s;
  			lp.height = s;
  			cursor.setLayoutParams(lp);
@@ -559,7 +560,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  			return;
  		}
  		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
-@@ -453,9 +515,10 @@
+@@ -453,9 +516,10 @@
  		lp.width = Math.round(width * scale);
  		lp.height = Math.round(height * scale);
  		cursor.setLayoutParams(lp);

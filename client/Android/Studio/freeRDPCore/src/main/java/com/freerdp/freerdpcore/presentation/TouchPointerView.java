@@ -370,8 +370,9 @@ public class TouchPointerView extends FrameLayout
 		// covered the strip the flip jumped over, so no screen
 		// area is left unreachable.
 		float edge = 2 * density;
-		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() : tx >= maxX - edge;
-		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() : ty >= maxY - edge;
+		float late = 24 * density;
+		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() - late : tx >= maxX - edge;
+		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() - late : ty >= maxY - edge;
 		if (maxX <= 0)
 			newFlipX = false;
 		if (maxY <= 0)
