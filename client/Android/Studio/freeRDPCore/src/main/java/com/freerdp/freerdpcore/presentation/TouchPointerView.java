@@ -53,12 +53,6 @@ public class TouchPointerView extends FrameLayout
 
 	// puck drag state
 	private float downRawX, downRawY, startTransX, startTransY;
-	// Anchor flip: the puck never moves; at the right/bottom edge
-	// the hotspot swaps to the opposite corner of the cluster and
-	// the side buttons mirror, so every corner stays reachable.
-	private boolean flipX = false, flipY = false;
-	private float cursorOffsetX, cursorOffsetY;
-	private final java.util.Map<View, int[]> buttonHome = new java.util.HashMap<>();
 	private boolean dragging = false;
 	private boolean holdDragging = false;
 
@@ -253,17 +247,6 @@ public class TouchPointerView extends FrameLayout
 			if (listener != null)
 				listener.onTouchPointerToggleKeyboard();
 		});
-
-		// remember each side button's home position for mirroring;
-		// the puck (centre) and cursor never mirror
-		int[] sideIds = { R.id.tp_rclick, R.id.tp_mclick, R.id.tp_close, R.id.tp_scroll,
-		                  R.id.tp_reset, R.id.tp_hscroll, R.id.tp_keyboard };
-		for (int id : sideIds)
-		{
-			View v = findViewById(id);
-			FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams)v.getLayoutParams();
-			buttonHome.put(v, new int[] { lp.leftMargin, lp.topMargin, lp.width, lp.height });
-		}
 	}
 
 	public void setTouchPointerListener(TouchPointerListener listener)
@@ -287,40 +270,13 @@ public class TouchPointerView extends FrameLayout
 
 	public float[] getPointerPosition()
 	{
-		int[] h = hotspot();
-		return new float[] { h[0], h[1] };
+		return new float[] { cluster.getX(), cluster.getY() };
 	}
 
-	// click hotspot == cursor tip == the anchored cluster corner
+	// click hotspot == cursor tip == cluster top-left corner, in overlay coords
 	private int[] hotspot()
 	{
-		int x = (int)cluster.getX() + (flipX ? cluster.getWidth() - 1 : 0);
-		int y = (int)cluster.getY() + (flipY ? cluster.getHeight() - 1 : 0);
-		return new int[] { x, y };
-	}
-
-	private void applyFlip()
-	{
-		int cw = cluster.getWidth();
-		int ch = cluster.getHeight();
-		for (java.util.Map.Entry<View, int[]> e : buttonHome.entrySet())
-		{
-			int[] home = e.getValue();
-			FrameLayout.LayoutParams lp =
-			    (FrameLayout.LayoutParams)e.getKey().getLayoutParams();
-			lp.leftMargin = flipX ? cw - home[0] - home[2] : home[0];
-			lp.topMargin = flipY ? ch - home[1] - home[3] : home[1];
-			e.getKey().setLayoutParams(lp);
-		}
-		updateCursorTranslation();
-	}
-
-	private void updateCursorTranslation()
-	{
-		if (cursor == null || cluster == null)
-			return;
-		cursor.setTranslationX(cursorOffsetX + (flipX ? cluster.getWidth() - 1 : 0));
-		cursor.setTranslationY(cursorOffsetY + (flipY ? cluster.getHeight() - 1 : 0));
+		return new int[] { (int)cluster.getX(), (int)cluster.getY() };
 	}
 
 	private void sendLeft(boolean down)
@@ -365,24 +321,6 @@ public class TouchPointerView extends FrameLayout
 			ty = maxY;
 		cluster.setTranslationX(tx);
 		cluster.setTranslationY(ty);
-		// Flip at the edge. Flip back only after dragging a full
-		// cluster width away from it: by then the hotspot has
-		// covered the strip the flip jumped over, so no screen
-		// area is left unreachable.
-		float edge = 2 * density;
-		float late = 24 * density;
-		boolean newFlipX = flipX ? tx > maxX - cluster.getWidth() - late : tx >= maxX - edge;
-		boolean newFlipY = flipY ? ty > maxY - cluster.getHeight() - late : ty >= maxY - edge;
-		if (maxX <= 0)
-			newFlipX = false;
-		if (maxY <= 0)
-			newFlipY = false;
-		if (newFlipX != flipX || newFlipY != flipY)
-		{
-			flipX = newFlipX;
-			flipY = newFlipY;
-			applyFlip();
-		}
 	}
 
 	@Override protected void onLayout(boolean changed, int l, int t, int r, int b)
@@ -497,9 +435,8 @@ public class TouchPointerView extends FrameLayout
 			lp.width = s;
 			lp.height = s;
 			cursor.setLayoutParams(lp);
-			cursorOffsetX = 0;
-			cursorOffsetY = 0;
-			updateCursorTranslation();
+			cursor.setTranslationX(0);
+			cursor.setTranslationY(0);
 			return;
 		}
 		Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
@@ -516,10 +453,9 @@ public class TouchPointerView extends FrameLayout
 		lp.width = Math.round(width * scale);
 		lp.height = Math.round(height * scale);
 		cursor.setLayoutParams(lp);
-		// place the bitmap hotspot pixel on the anchored corner
-		cursorOffsetX = -hotX * scale;
-		cursorOffsetY = -hotY * scale;
-		updateCursorTranslation();
+		// place the bitmap hotspot pixel on the cluster's top-left corner (0,0)
+		cursor.setTranslationX(-hotX * scale);
+		cursor.setTranslationY(-hotY * scale);
 	}
 
 	// touch pointer listener - triggered when an action field is hit
