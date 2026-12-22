@@ -67,26 +67,8 @@ public class SessionInputManager
 	private float edgeLastOverY = 0;
 	private float edgeAnchorX = Float.NaN;
 	private float edgeAnchorY = Float.NaN;
-	private final Runnable edgePanX = () -> {
-		float density = context.getResources().getDisplayMetrics().density;
-		if (!edgePannedX && edgeLastOverX > 28 * density)
-		{
-			edgePannedX = true;
-			edgeBaseScrollX = scrollView.getScrollX();
-			scrollView.smoothScrollTo(edgeBaseScrollX + touchPointerView.getPointerWidth(),
-			                          scrollView.getScrollY());
-		}
-	};
-	private final Runnable edgePanY = () -> {
-		float density = context.getResources().getDisplayMetrics().density;
-		if (!edgePannedY && edgeLastOverY > 28 * density)
-		{
-			edgePannedY = true;
-			edgeBaseScrollY = scrollView.getScrollY();
-			scrollView.smoothScrollTo(scrollView.getScrollX(),
-			                          edgeBaseScrollY + touchPointerView.getPointerHeight());
-		}
-	};
+	private final Runnable edgePanX = () -> runEdgePanX();
+	private final Runnable edgePanY = () -> runEdgePanY();
 	// we asked the IME to show; the window has not necessarily animated it in yet
 	private boolean softInputRequested = false;
 	// the IME reported a non-zero inset, i.e. it really is on screen
@@ -564,6 +546,30 @@ public class SessionInputManager
 		edgePannedY = false;
 		sessionView.setZoom(1.0f);
 		scrollView.scrollTo(0, 0);
+	}
+
+	private void runEdgePanX()
+	{
+		float density = context.getResources().getDisplayMetrics().density;
+		if (!edgePannedX && edgeLastOverX > 28 * density)
+		{
+			edgePannedX = true;
+			edgeBaseScrollX = scrollView.getScrollX();
+			scrollView.smoothScrollTo(edgeBaseScrollX + touchPointerView.getPointerWidth(),
+			                          scrollView.getScrollY());
+		}
+	}
+
+	private void runEdgePanY()
+	{
+		float density = context.getResources().getDisplayMetrics().density;
+		if (!edgePannedY && edgeLastOverY > 28 * density)
+		{
+			edgePannedY = true;
+			edgeBaseScrollY = scrollView.getScrollY();
+			scrollView.smoothScrollTo(scrollView.getScrollX(),
+			                          edgeBaseScrollY + touchPointerView.getPointerHeight());
+		}
 	}
 
 	@Override public void onTouchPointerEdgePush(float overX, float overY, float clusterX,

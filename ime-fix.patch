@@ -138,7 +138,7 @@ index cf62cd8..7b4f5be 100644
 diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
 --- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
 +++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
-@@ -56,6 +56,37 @@
+@@ -56,6 +56,19 @@
  	private int screenWidth;
  	private int screenHeight;
  	private long lastMoveSentTime = 0;
@@ -153,30 +153,12 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +	private float edgeLastOverY = 0;
 +	private float edgeAnchorX = Float.NaN;
 +	private float edgeAnchorY = Float.NaN;
-+	private final Runnable edgePanX = () -> {
-+		float density = context.getResources().getDisplayMetrics().density;
-+		if (!edgePannedX && edgeLastOverX > 28 * density)
-+		{
-+			edgePannedX = true;
-+			edgeBaseScrollX = scrollView.getScrollX();
-+			scrollView.smoothScrollTo(edgeBaseScrollX + touchPointerView.getPointerWidth(),
-+			                          scrollView.getScrollY());
-+		}
-+	};
-+	private final Runnable edgePanY = () -> {
-+		float density = context.getResources().getDisplayMetrics().density;
-+		if (!edgePannedY && edgeLastOverY > 28 * density)
-+		{
-+			edgePannedY = true;
-+			edgeBaseScrollY = scrollView.getScrollY();
-+			scrollView.smoothScrollTo(scrollView.getScrollX(),
-+			                          edgeBaseScrollY + touchPointerView.getPointerHeight());
-+		}
-+	};
++	private final Runnable edgePanX = () -> runEdgePanX();
++	private final Runnable edgePanY = () -> runEdgePanY();
  	// we asked the IME to show; the window has not necessarily animated it in yet
  	private boolean softInputRequested = false;
  	// the IME reported a non-zero inset, i.e. it really is on screen
-@@ -229,6 +260,72 @@
+@@ -229,6 +242,72 @@
  		keyboardMapper.setPhysicalKeyboardDeviceLayout(
  		    ApplicationSettingsActivity.getPhysicalKeyboardDeviceLayout(context));
  		return keyboardMapper.processAndroidKeyEvent(event);
@@ -249,7 +231,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	// Handles a long-press on the BACK key by disconnecting the active session.
-@@ -434,6 +531,12 @@
+@@ -434,6 +513,12 @@
  	@Override public void onTouchPointerMoveEnd()
  	{
  		handler.removeMessages(MSG_SCROLLING_REQUESTED);
@@ -262,7 +244,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
  	}
  
  	@Override public void onTouchPointerScroll(int amount)
-@@ -457,8 +560,71 @@
+@@ -457,8 +542,95 @@
  
  	@Override public void onTouchPointerResetScrollZoom()
  	{
@@ -270,6 +252,30 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +		edgePannedY = false;
  		sessionView.setZoom(1.0f);
  		scrollView.scrollTo(0, 0);
++	}
++
++	private void runEdgePanX()
++	{
++		float density = context.getResources().getDisplayMetrics().density;
++		if (!edgePannedX && edgeLastOverX > 28 * density)
++		{
++			edgePannedX = true;
++			edgeBaseScrollX = scrollView.getScrollX();
++			scrollView.smoothScrollTo(edgeBaseScrollX + touchPointerView.getPointerWidth(),
++			                          scrollView.getScrollY());
++		}
++	}
++
++	private void runEdgePanY()
++	{
++		float density = context.getResources().getDisplayMetrics().density;
++		if (!edgePannedY && edgeLastOverY > 28 * density)
++		{
++			edgePannedY = true;
++			edgeBaseScrollY = scrollView.getScrollY();
++			scrollView.smoothScrollTo(scrollView.getScrollX(),
++			                          edgeBaseScrollY + touchPointerView.getPointerHeight());
++		}
 +	}
 +
 +	@Override public void onTouchPointerEdgePush(float overX, float overY, float clusterX,
