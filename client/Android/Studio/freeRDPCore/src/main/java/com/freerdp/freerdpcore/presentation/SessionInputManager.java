@@ -65,6 +65,8 @@ public class SessionInputManager
 	private int edgeBaseScrollY = 0;
 	private float edgeLastOverX = 0;
 	private float edgeLastOverY = 0;
+	private float edgeAnchorX = Float.NaN;
+	private float edgeAnchorY = Float.NaN;
 	private final Runnable edgePanX = () -> {
 		float density = context.getResources().getDisplayMetrics().density;
 		if (!edgePannedX && edgeLastOverX > 28 * density)
@@ -533,6 +535,8 @@ public class SessionInputManager
 		handler.removeCallbacks(edgePanY);
 		edgeLastOverX = 0;
 		edgeLastOverY = 0;
+		edgeAnchorX = Float.NaN;
+		edgeAnchorY = Float.NaN;
 	}
 
 	@Override public void onTouchPointerScroll(int amount)
@@ -576,24 +580,32 @@ public class SessionInputManager
 		// back cancels it.
 		if (!edgePannedX && overX > push)
 		{
-			if (Math.abs(overX - edgeLastOverX) > 8 * density)
+			if (Float.isNaN(edgeAnchorX) || Math.abs(overX - edgeAnchorX) > 8 * density)
 			{
+				edgeAnchorX = overX;
 				handler.removeCallbacks(edgePanX);
 				handler.postDelayed(edgePanX, 450);
 			}
 		}
 		else
+		{
 			handler.removeCallbacks(edgePanX);
+			edgeAnchorX = Float.NaN;
+		}
 		if (!edgePannedY && overY > push)
 		{
-			if (Math.abs(overY - edgeLastOverY) > 8 * density)
+			if (Float.isNaN(edgeAnchorY) || Math.abs(overY - edgeAnchorY) > 8 * density)
 			{
+				edgeAnchorY = overY;
 				handler.removeCallbacks(edgePanY);
 				handler.postDelayed(edgePanY, 450);
 			}
 		}
 		else
+		{
 			handler.removeCallbacks(edgePanY);
+			edgeAnchorY = Float.NaN;
+		}
 		edgeLastOverX = overX;
 		edgeLastOverY = overY;
 		boolean changed = false;
