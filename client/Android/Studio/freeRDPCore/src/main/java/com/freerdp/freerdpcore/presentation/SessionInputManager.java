@@ -63,6 +63,28 @@ public class SessionInputManager
 	private boolean edgePannedY = false;
 	private int edgeBaseScrollX = 0;
 	private int edgeBaseScrollY = 0;
+	private float edgeLastOverX = 0;
+	private float edgeLastOverY = 0;
+	private final Runnable edgePanX = () -> {
+		float density = context.getResources().getDisplayMetrics().density;
+		if (!edgePannedX && edgeLastOverX > 28 * density)
+		{
+			edgePannedX = true;
+			edgeBaseScrollX = scrollView.getScrollX();
+			scrollView.smoothScrollTo(edgeBaseScrollX + touchPointerView.getPointerWidth(),
+			                          scrollView.getScrollY());
+		}
+	};
+	private final Runnable edgePanY = () -> {
+		float density = context.getResources().getDisplayMetrics().density;
+		if (!edgePannedY && edgeLastOverY > 28 * density)
+		{
+			edgePannedY = true;
+			edgeBaseScrollY = scrollView.getScrollY();
+			scrollView.smoothScrollTo(scrollView.getScrollX(),
+			                          edgeBaseScrollY + touchPointerView.getPointerHeight());
+		}
+	};
 	// we asked the IME to show; the window has not necessarily animated it in yet
 	private boolean softInputRequested = false;
 	// the IME reported a non-zero inset, i.e. it really is on screen
@@ -507,6 +529,10 @@ public class SessionInputManager
 	@Override public void onTouchPointerMoveEnd()
 	{
 		handler.removeMessages(MSG_SCROLLING_REQUESTED);
+		handler.removeCallbacks(edgePanX);
+		handler.removeCallbacks(edgePanY);
+		edgeLastOverX = 0;
+		edgeLastOverY = 0;
 	}
 
 	@Override public void onTouchPointerScroll(int amount)
@@ -540,35 +566,46 @@ public class SessionInputManager
 	                                             float clusterY)
 	{
 		float density = context.getResources().getDisplayMetrics().density;
-		float push = 56 * density;
+		float push = 28 * density;
 		int pw = touchPointerView.getPointerWidth();
 		int ph = touchPointerView.getPointerHeight();
 		int maxClusterX = touchPointerView.getWidth() - pw;
 		int maxClusterY = touchPointerView.getHeight() - ph;
+		// Pan only when the finger pushed a little past the edge and
+		// then held still: moving further restarts the wait, pulling
+		// back cancels it.
+		if (!edgePannedX && overX > push)
+		{
+			if (Math.abs(overX - edgeLastOverX) > 8 * density)
+			{
+				handler.removeCallbacks(edgePanX);
+				handler.postDelayed(edgePanX, 450);
+			}
+		}
+		else
+			handler.removeCallbacks(edgePanX);
+		if (!edgePannedY && overY > push)
+		{
+			if (Math.abs(overY - edgeLastOverY) > 8 * density)
+			{
+				handler.removeCallbacks(edgePanY);
+				handler.postDelayed(edgePanY, 450);
+			}
+		}
+		else
+			handler.removeCallbacks(edgePanY);
+		edgeLastOverX = overX;
+		edgeLastOverY = overY;
 		boolean changed = false;
 		int targetX = scrollView.getScrollX();
 		int targetY = scrollView.getScrollY();
-		if (!edgePannedX && overX > push)
-		{
-			edgePannedX = true;
-			edgeBaseScrollX = scrollView.getScrollX();
-			targetX = edgeBaseScrollX + pw;
-			changed = true;
-		}
-		else if (edgePannedX && clusterX < maxClusterX - pw - 24 * density)
+		if (edgePannedX && clusterX < maxClusterX - pw - 72 * density)
 		{
 			edgePannedX = false;
 			targetX = edgeBaseScrollX;
 			changed = true;
 		}
-		if (!edgePannedY && overY > push)
-		{
-			edgePannedY = true;
-			edgeBaseScrollY = scrollView.getScrollY();
-			targetY = edgeBaseScrollY + ph;
-			changed = true;
-		}
-		else if (edgePannedY && clusterY < maxClusterY - ph - 24 * density)
+		if (edgePannedY && clusterY < maxClusterY - ph - 72 * density)
 		{
 			edgePannedY = false;
 			targetY = edgeBaseScrollY;
