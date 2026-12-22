@@ -540,7 +540,7 @@ public class SessionInputManager
 	                                             float clusterY)
 	{
 		float density = context.getResources().getDisplayMetrics().density;
-		float push = 28 * density;
+		float push = 56 * density;
 		int pw = touchPointerView.getPointerWidth();
 		int ph = touchPointerView.getPointerHeight();
 		int maxClusterX = touchPointerView.getWidth() - pw;
@@ -555,7 +555,7 @@ public class SessionInputManager
 			targetX = edgeBaseScrollX + pw;
 			changed = true;
 		}
-		else if (edgePannedX && clusterX < maxClusterX - pw / 2.0f)
+		else if (edgePannedX && clusterX < maxClusterX - pw - 24 * density)
 		{
 			edgePannedX = false;
 			targetX = edgeBaseScrollX;
@@ -568,7 +568,7 @@ public class SessionInputManager
 			targetY = edgeBaseScrollY + ph;
 			changed = true;
 		}
-		else if (edgePannedY && clusterY < maxClusterY - ph / 2.0f)
+		else if (edgePannedY && clusterY < maxClusterY - ph - 24 * density)
 		{
 			edgePannedY = false;
 			targetY = edgeBaseScrollY;

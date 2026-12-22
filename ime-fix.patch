@@ -239,7 +239,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +	                                             float clusterY)
 +	{
 +		float density = context.getResources().getDisplayMetrics().density;
-+		float push = 28 * density;
++		float push = 56 * density;
 +		int pw = touchPointerView.getPointerWidth();
 +		int ph = touchPointerView.getPointerHeight();
 +		int maxClusterX = touchPointerView.getWidth() - pw;
@@ -254,7 +254,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +			targetX = edgeBaseScrollX + pw;
 +			changed = true;
 +		}
-+		else if (edgePannedX && clusterX < maxClusterX - pw / 2.0f)
++		else if (edgePannedX && clusterX < maxClusterX - pw - 24 * density)
 +		{
 +			edgePannedX = false;
 +			targetX = edgeBaseScrollX;
@@ -267,7 +267,7 @@ diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdp
 +			targetY = edgeBaseScrollY + ph;
 +			changed = true;
 +		}
-+		else if (edgePannedY && clusterY < maxClusterY - ph / 2.0f)
++		else if (edgePannedY && clusterY < maxClusterY - ph - 24 * density)
 +		{
 +			edgePannedY = false;
 +			targetY = edgeBaseScrollY;
