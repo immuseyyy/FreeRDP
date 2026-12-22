@@ -363,8 +363,20 @@ public class TouchPointerView extends FrameLayout
 				}
 				if (dragging || holdDragging)
 				{
-					setClusterTranslation(startTransX + dx, startTransY + dy);
+					float wantX = startTransX + dx;
+					float wantY = startTransY + dy;
+					setClusterTranslation(wantX, wantY);
 					sendMove();
+					if (listener != null)
+					{
+						// how far the finger pushed past the right/bottom
+						// clamp, plus where the cluster actually is
+						float overX = wantX - (getWidth() - cluster.getWidth());
+						float overY = wantY - (getHeight() - cluster.getHeight());
+						listener.onTouchPointerEdgePush(overX, overY,
+						                                cluster.getTranslationX(),
+						                                cluster.getTranslationY());
+					}
 				}
 				return true;
 			}
@@ -480,5 +492,7 @@ public class TouchPointerView extends FrameLayout
 		void onTouchPointerToggleKeyboard();
 
 		void onTouchPointerResetScrollZoom();
+
+		void onTouchPointerEdgePush(float overX, float overY, float clusterX, float clusterY);
 	}
 }

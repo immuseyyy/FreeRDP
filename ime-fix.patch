@@ -136,13 +136,28 @@ index cf62cd8..7b4f5be 100644
  	}
  
 diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
-index 19c47ac..5a38677 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
 +++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
-@@ -231,6 +231,72 @@ public class SessionInputManager
+@@ -56,6 +56,13 @@
+ 	private int screenWidth;
+ 	private int screenHeight;
+ 	private long lastMoveSentTime = 0;
++	// edge-pan state: pushing the disc past the right/bottom edge pans
++	// the session view so a blank strip opens on that side and the
++	// hotspot can reach the far edge; dragging back restores the view
++	private boolean edgePannedX = false;
++	private boolean edgePannedY = false;
++	private int edgeBaseScrollX = 0;
++	private int edgeBaseScrollY = 0;
+ 	// we asked the IME to show; the window has not necessarily animated it in yet
+ 	private boolean softInputRequested = false;
+ 	// the IME reported a non-zero inset, i.e. it really is on screen
+@@ -229,6 +236,72 @@
+ 		keyboardMapper.setPhysicalKeyboardDeviceLayout(
+ 		    ApplicationSettingsActivity.getPhysicalKeyboardDeviceLayout(context));
  		return keyboardMapper.processAndroidKeyEvent(event);
- 	}
- 
++	}
++
 +	// Text committed by the local IME. Each UTF-16 code unit goes through
 +	// the Unicode channel, so characters outside the BMP are sent as a
 +	// surrogate pair, matching what the RDP Unicode input expects.
@@ -207,11 +222,62 @@ index 19c47ac..5a38677 100644
 +		if (c >= 'A' && c <= 'Z')
 +			return KeyEvent.KEYCODE_A + (c - 'A');
 +		return KeyEvent.KEYCODE_0 + (c - '0');
+ 	}
+ 
+ 	// Handles a long-press on the BACK key by disconnecting the active session.
+@@ -457,8 +530,52 @@
+ 
+ 	@Override public void onTouchPointerResetScrollZoom()
+ 	{
++		edgePannedX = false;
++		edgePannedY = false;
+ 		sessionView.setZoom(1.0f);
+ 		scrollView.scrollTo(0, 0);
 +	}
 +
- 	// Handles a long-press on the BACK key by disconnecting the active session.
- 	// Returns true if the event was consumed.
- 	public boolean onAndroidKeyLongPress(int keyCode)
++	@Override public void onTouchPointerEdgePush(float overX, float overY, float clusterX,
++	                                             float clusterY)
++	{
++		float density = context.getResources().getDisplayMetrics().density;
++		float push = 28 * density;
++		int pw = touchPointerView.getPointerWidth();
++		int ph = touchPointerView.getPointerHeight();
++		int maxClusterX = touchPointerView.getWidth() - pw;
++		int maxClusterY = touchPointerView.getHeight() - ph;
++		boolean changed = false;
++		int targetX = scrollView.getScrollX();
++		int targetY = scrollView.getScrollY();
++		if (!edgePannedX && overX > push)
++		{
++			edgePannedX = true;
++			edgeBaseScrollX = scrollView.getScrollX();
++			targetX = edgeBaseScrollX + pw;
++			changed = true;
++		}
++		else if (edgePannedX && clusterX < maxClusterX - pw / 2.0f)
++		{
++			edgePannedX = false;
++			targetX = edgeBaseScrollX;
++			changed = true;
++		}
++		if (!edgePannedY && overY > push)
++		{
++			edgePannedY = true;
++			edgeBaseScrollY = scrollView.getScrollY();
++			targetY = edgeBaseScrollY + ph;
++			changed = true;
++		}
++		else if (edgePannedY && clusterY < maxClusterY - ph / 2.0f)
++		{
++			edgePannedY = false;
++			targetY = edgeBaseScrollY;
++			changed = true;
++		}
++		if (changed)
++			scrollView.smoothScrollTo(targetX, targetY);
+ 	}
+ 
+ 	// ****************************************************************************
 diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
 index f207200..af951ec 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
@@ -443,3 +509,36 @@ new file mode 100644
 +        android:fillColor="#FFFFFFFF"
 +        android:pathData="M6.34,10.30 A5.2,5.2 0 0 0 13.70,17.66 Z M10.30,6.34 A5.2,5.2 0 0 1 17.66,13.70 Z M7.62,11.58 L10.16,9.03 A0.8,0.8 0 0 1 11.29,10.16 L8.75,12.71 Z M11.29,15.25 L13.84,12.71 A0.8,0.8 0 0 1 14.97,13.84 L12.42,16.38 Z M3.90,18.89 L7.01,15.78 L8.22,16.99 L5.11,20.10 A0.85,0.85 0 0 1 3.90,18.89 Z M15.78,7.01 L18.89,3.90 A0.85,0.85 0 0 1 20.10,5.11 L16.99,8.22 Z" />
 +</vector>
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/TouchPointerView.java
+@@ -363,8 +363,20 @@
+ 				}
+ 				if (dragging || holdDragging)
+ 				{
+-					setClusterTranslation(startTransX + dx, startTransY + dy);
++					float wantX = startTransX + dx;
++					float wantY = startTransY + dy;
++					setClusterTranslation(wantX, wantY);
+ 					sendMove();
++					if (listener != null)
++					{
++						// how far the finger pushed past the right/bottom
++						// clamp, plus where the cluster actually is
++						float overX = wantX - (getWidth() - cluster.getWidth());
++						float overY = wantY - (getHeight() - cluster.getHeight());
++						listener.onTouchPointerEdgePush(overX, overY,
++						                                cluster.getTranslationX(),
++						                                cluster.getTranslationY());
++					}
+ 				}
+ 				return true;
+ 			}
+@@ -480,5 +492,7 @@
+ 		void onTouchPointerToggleKeyboard();
+ 
+ 		void onTouchPointerResetScrollZoom();
++
++		void onTouchPointerEdgePush(float overX, float overY, float clusterX, float clusterY);
+ 	}
+ }

@@ -56,6 +56,13 @@ public class SessionInputManager
 	private int screenWidth;
 	private int screenHeight;
 	private long lastMoveSentTime = 0;
+	// edge-pan state: pushing the disc past the right/bottom edge pans
+	// the session view so a blank strip opens on that side and the
+	// hotspot can reach the far edge; dragging back restores the view
+	private boolean edgePannedX = false;
+	private boolean edgePannedY = false;
+	private int edgeBaseScrollX = 0;
+	private int edgeBaseScrollY = 0;
 	// we asked the IME to show; the window has not necessarily animated it in yet
 	private boolean softInputRequested = false;
 	// the IME reported a non-zero inset, i.e. it really is on screen
@@ -523,8 +530,52 @@ public class SessionInputManager
 
 	@Override public void onTouchPointerResetScrollZoom()
 	{
+		edgePannedX = false;
+		edgePannedY = false;
 		sessionView.setZoom(1.0f);
 		scrollView.scrollTo(0, 0);
+	}
+
+	@Override public void onTouchPointerEdgePush(float overX, float overY, float clusterX,
+	                                             float clusterY)
+	{
+		float density = context.getResources().getDisplayMetrics().density;
+		float push = 28 * density;
+		int pw = touchPointerView.getPointerWidth();
+		int ph = touchPointerView.getPointerHeight();
+		int maxClusterX = touchPointerView.getWidth() - pw;
+		int maxClusterY = touchPointerView.getHeight() - ph;
+		boolean changed = false;
+		int targetX = scrollView.getScrollX();
+		int targetY = scrollView.getScrollY();
+		if (!edgePannedX && overX > push)
+		{
+			edgePannedX = true;
+			edgeBaseScrollX = scrollView.getScrollX();
+			targetX = edgeBaseScrollX + pw;
+			changed = true;
+		}
+		else if (edgePannedX && clusterX < maxClusterX - pw / 2.0f)
+		{
+			edgePannedX = false;
+			targetX = edgeBaseScrollX;
+			changed = true;
+		}
+		if (!edgePannedY && overY > push)
+		{
+			edgePannedY = true;
+			edgeBaseScrollY = scrollView.getScrollY();
+			targetY = edgeBaseScrollY + ph;
+			changed = true;
+		}
+		else if (edgePannedY && clusterY < maxClusterY - ph / 2.0f)
+		{
+			edgePannedY = false;
+			targetY = edgeBaseScrollY;
+			changed = true;
+		}
+		if (changed)
+			scrollView.smoothScrollTo(targetX, targetY);
 	}
 
 	// ****************************************************************************
