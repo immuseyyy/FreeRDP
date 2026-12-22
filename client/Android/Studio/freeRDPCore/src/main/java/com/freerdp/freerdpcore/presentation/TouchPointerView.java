@@ -277,8 +277,8 @@ public class TouchPointerView extends FrameLayout
 		flip.setBackground(bg);
 		int bs = Math.round(30 * density);
 		FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(bs, bs);
-		flp.leftMargin = Math.round(19 * density);
-		flp.topMargin = Math.round(19 * density);
+		flp.leftMargin = Math.round(25 * density);
+		flp.topMargin = Math.round(25 * density);
 		flip.setLayoutParams(flp);
 		flip.setOnClickListener(v -> {
 			flipX = !flipX;
