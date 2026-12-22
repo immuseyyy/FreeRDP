@@ -268,17 +268,17 @@ public class TouchPointerView extends FrameLayout
 		// flip button in the empty top-left cell
 		TextView flip = new TextView(context);
 		flip.setText("\u21c4");
-		flip.setTextSize(24);
+		flip.setTextSize(16);
 		flip.setTextColor(Color.DKGRAY);
 		flip.setGravity(Gravity.CENTER);
 		GradientDrawable bg = new GradientDrawable();
 		bg.setShape(GradientDrawable.OVAL);
 		bg.setColor(Color.WHITE);
 		flip.setBackground(bg);
-		int bs = getResources().getDimensionPixelSize(R.dimen.tp_button_size);
+		int bs = Math.round(30 * density);
 		FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(bs, bs);
-		flp.leftMargin = 0;
-		flp.topMargin = 0;
+		flp.leftMargin = Math.round(2 * density);
+		flp.topMargin = Math.round(20 * density);
 		flip.setLayoutParams(flp);
 		flip.setOnClickListener(v -> {
 			flipX = !flipX;
@@ -286,7 +286,7 @@ public class TouchPointerView extends FrameLayout
 			sendMove();
 		});
 		((FrameLayout)cluster).addView(flip);
-		buttonHome.put(flip, new int[] { 0, 0, bs, bs });
+		buttonHome.put(flip, new int[] { flp.leftMargin, flp.topMargin, bs, bs });
 	}
 
 	private void applyFlip()
