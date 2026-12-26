@@ -18,7 +18,11 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Color;
+import android.view.Gravity;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import android.util.Log;
@@ -61,6 +65,31 @@ public class HomeActivity extends AppCompatActivity
 		super.onCreate(savedInstanceState);
 		binding = HomeBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
+
+		// Always show the build version on the home screen so the installed
+		// build can be identified at a glance, without digging in settings.
+		try
+		{
+			String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+			TextView versionLabel = new TextView(this);
+			versionLabel.setText("版本 " + version);
+			versionLabel.setTextSize(14);
+			versionLabel.setTextColor(Color.YELLOW);
+			versionLabel.setBackgroundColor(0xAA000000);
+			int pad = (int)(8 * getResources().getDisplayMetrics().density);
+			versionLabel.setPadding(pad, pad / 2, pad, pad / 2);
+			FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
+			    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+			vlp.gravity = Gravity.BOTTOM | Gravity.START;
+			vlp.leftMargin = pad;
+			vlp.bottomMargin = pad;
+			((FrameLayout)findViewById(android.R.id.content)).addView(versionLabel, vlp);
+			versionLabel.bringToFront();
+		}
+		catch (Exception e)
+		{
+			Log.w(TAG, "Could not show version label", e);
+		}
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
 		    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
