@@ -241,6 +241,16 @@ public class SessionInputManager
 	// notches. A downward sequence is a wheel-up notch (the firmware
 	// synthesises a touch swipe, so content follows the swipe).
 	// Returns true when the event belonged to such a sequence.
+	public float getUnknownWheelTotalDy()
+	{
+		return unknownWheelTotalDy;
+	}
+
+	public int getUnknownWheelEmitted()
+	{
+		return unknownWheelEmitted;
+	}
+
 	public boolean onUnknownWheelTouch(MotionEvent e)
 	{
 		if (e.getPointerCount() != 1 ||

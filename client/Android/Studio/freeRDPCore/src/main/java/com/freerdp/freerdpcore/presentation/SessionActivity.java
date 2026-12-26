@@ -324,7 +324,7 @@ public class SessionActivity extends AppCompatActivity
 		// Temporary diagnostic overlay: last non-finger input event,
 		// drawn on screen because toasts may be suppressed by the ROM.
 		diagnosticOverlay = new TextView(this);
-		diagnosticOverlay.setText("诊断44: 等待鼠标事件");
+		diagnosticOverlay.setText("诊断45: 等待鼠标事件");
 		diagnosticOverlay.setTextColor(Color.YELLOW);
 		diagnosticOverlay.setBackgroundColor(0xAA000000);
 		diagnosticOverlay.setTextSize(20);
@@ -1004,9 +1004,32 @@ public class SessionActivity extends AppCompatActivity
 	private void showDiagnostic(String text)
 	{
 		if (diagnosticOverlay != null)
-			diagnosticOverlay.setText("诊断44: " + text);
+			diagnosticOverlay.setText("诊断45: " + text + "\n" + diagStats);
 		if (inputManager != null)
 			inputManager.diagnosticToast(text);
+	}
+
+	private int diagDown, diagMove, diagUp, diagGeneric;
+	private String diagStats = "";
+
+	private void updateDiagStats(String kind, MotionEvent e)
+	{
+		if (e.getPointerCount() > 0 && e.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN)
+		{
+			switch (e.getActionMasked())
+			{
+				case MotionEvent.ACTION_DOWN: diagDown++; break;
+				case MotionEvent.ACTION_MOVE: diagMove++; break;
+				case MotionEvent.ACTION_UP: diagUp++; break;
+				default: break;
+			}
+		}
+		if ("通用".equals(kind))
+			diagGeneric++;
+		float dy = inputManager != null ? inputManager.getUnknownWheelTotalDy() : 0;
+		int emitted = inputManager != null ? inputManager.getUnknownWheelEmitted() : 0;
+		diagStats = "序列 按下" + diagDown + " 移动" + diagMove + " 抬起" + diagUp +
+		            " 通用" + diagGeneric + " dy=" + Math.round(dy) + " 发出" + emitted;
 	}
 
 	private String describeEvent(String kind, MotionEvent e)
@@ -1023,6 +1046,7 @@ public class SessionActivity extends AppCompatActivity
 	{
 		if (inputManager != null && e.getPointerCount() > 0 &&
 		    e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)
+			updateDiagStats("触摸", e);
 			showDiagnostic(describeEvent("触摸", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
@@ -1035,6 +1059,7 @@ public class SessionActivity extends AppCompatActivity
 	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
 	{
 		if (inputManager != null)
+			updateDiagStats("通用", e);
 			showDiagnostic(describeEvent("通用", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
