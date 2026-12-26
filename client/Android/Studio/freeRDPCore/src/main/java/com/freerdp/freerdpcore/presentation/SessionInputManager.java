@@ -227,13 +227,15 @@ public class SessionInputManager
 	// Forwards a physical-mouse scroll event (e.g. external mouse wheel) into the session.
 	public boolean onGenericMotionEvent(MotionEvent e)
 	{
-		if (instance == 0)
-			return false;
 		if (e.getAction() != MotionEvent.ACTION_SCROLL)
 			return false;
 
 		final float vScroll = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
 		final float hScroll = e.getAxisValue(MotionEvent.AXIS_HSCROLL);
+		// Temporary diagnostic: prove the wheel event arrived at all.
+		wheelToast("收到滚轮事件 v=" + vScroll + " h=" + hScroll + " inst=" + instance);
+		if (instance == 0)
+			return false;
 		if (vScroll != 0)
 			onSessionViewScroll(vScroll > 0);
 		if (hScroll != 0)

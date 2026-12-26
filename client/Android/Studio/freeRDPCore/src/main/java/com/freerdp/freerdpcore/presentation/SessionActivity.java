@@ -973,6 +973,18 @@ public class SessionActivity extends AppCompatActivity
 	// The touch-pointer overlay covers the whole session, so a physical
 	// mouse wheel event can die in view dispatch before reaching the
 	// session. Take scroll events at the activity level first.
+	// HarmonyOS delivers a physical mouse wheel as a touch event
+	// (ACTION_SCROLL through dispatchTouchEvent), not generic motion,
+	// and the touch-pointer overlay sits above the session view, so
+	// take it here before view dispatch either way.
+	@Override public boolean dispatchTouchEvent(MotionEvent e)
+	{
+		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
+		    inputManager.onGenericMotionEvent(e))
+			return true;
+		return super.dispatchTouchEvent(e);
+	}
+
 	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
 	{
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
