@@ -39,6 +39,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import android.util.Log;
+import android.graphics.Color;
+import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -138,6 +141,7 @@ public class SessionActivity extends AppCompatActivity
 	private SessionViewModel sessionViewModel;
 	private ScrollView2D scrollView;
 	private ClipboardManagerProxy mClipboardManager;
+	private TextView diagnosticOverlay;
 	private SessionInputManager inputManager;
 	private SessionDialogs dialogs;
 
@@ -316,6 +320,22 @@ public class SessionActivity extends AppCompatActivity
 				handleBackPressed();
 			}
 		});
+
+		// Temporary diagnostic overlay: last non-finger input event,
+		// drawn on screen because toasts may be suppressed by the ROM.
+		diagnosticOverlay = new TextView(this);
+		diagnosticOverlay.setText("诊断: 等待鼠标事件");
+		diagnosticOverlay.setTextColor(Color.YELLOW);
+		diagnosticOverlay.setBackgroundColor(0xAA000000);
+		diagnosticOverlay.setTextSize(16);
+		diagnosticOverlay.setPadding(24, 12, 24, 12);
+		RelativeLayout.LayoutParams dlp = new RelativeLayout.LayoutParams(
+		    RelativeLayout.LayoutParams.WRAP_CONTENT,
+		    RelativeLayout.LayoutParams.WRAP_CONTENT);
+		dlp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+		dlp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+		((RelativeLayout)findViewById(R.id.session_root_view))
+		    .addView(diagnosticOverlay, dlp);
 
 		hideSystemBars();
 	}
@@ -979,6 +999,14 @@ public class SessionActivity extends AppCompatActivity
 	// take it here before view dispatch either way.
 	// Temporary diagnostic: describe every non-finger input event that
 	// reaches the activity, so a wheel roll shows what it really is.
+	private void showDiagnostic(String text)
+	{
+		if (diagnosticOverlay != null)
+			diagnosticOverlay.setText("诊断: " + text);
+		if (inputManager != null)
+			inputManager.diagnosticToast(text);
+	}
+
 	private String describeEvent(String kind, MotionEvent e)
 	{
 		int tool = e.getPointerCount() > 0 ? e.getToolType(0) : -1;
@@ -993,7 +1021,7 @@ public class SessionActivity extends AppCompatActivity
 	{
 		if (inputManager != null && e.getPointerCount() > 0 &&
 		    e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)
-			inputManager.diagnosticToast(describeEvent("触摸", e));
+			showDiagnostic(describeEvent("触摸", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
@@ -1005,7 +1033,7 @@ public class SessionActivity extends AppCompatActivity
 	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
 	{
 		if (inputManager != null)
-			inputManager.diagnosticToast(describeEvent("通用", e));
+			showDiagnostic(describeEvent("通用", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
@@ -1019,7 +1047,7 @@ public class SessionActivity extends AppCompatActivity
 		    (code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_PAGE_DOWN ||
 		     code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
 		     code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN))
-			inputManager.diagnosticToast("按键 code=" + code);
+			showDiagnostic("按键 code=" + code);
 		return super.dispatchKeyEvent(e);
 	}
 
