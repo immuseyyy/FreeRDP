@@ -52,7 +52,16 @@ jobs:
 
       - name: Build aFreeRDP qa APK (arm64-v8a, release-signed)
         working-directory: client/Android/Studio
-        run: ./gradlew :aFreeRDP:assembleQa --stacktrace
+        env:
+          STORE_PASSWORD: ${{ secrets.AFREERDP_IME_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.AFREERDP_IME_KEY_PASSWORD }}
+        run: |
+          ./gradlew :aFreeRDP:assembleQa --stacktrace \
+            -PRELEASE_STORE_FILE="$RUNNER_TEMP/afreerdp-ime.p12" \
+            -PRELEASE_STORE_PASSWORD="$STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS=afreerdp-ime \
+            -PRELEASE_KEY_PASSWORD="$KEY_PASSWORD" \
+            -PVERSION_NAME=3.35.0
 
       - name: Collect APK
         run: |
