@@ -48,13 +48,13 @@ android {
             jniDebuggable true
             // Coexist with the F-Droid build for side-by-side testing.
             applicationIdSuffix ".ime"
-            versionNameSuffix "-ime"
+            versionNameSuffix "-ime-42"
         }
         qa {
             jniDebuggable true
             signingConfig signingConfigs.release
             applicationIdSuffix ".ime"
-            versionNameSuffix "-ime"
+            versionNameSuffix "-ime-42"
         }
     }
     compileOptions {
