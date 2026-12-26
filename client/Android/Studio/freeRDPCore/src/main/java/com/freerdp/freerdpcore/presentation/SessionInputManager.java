@@ -24,7 +24,6 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Toast;
 
 import com.freerdp.freerdpcore.services.LibFreeRDP;
 import com.freerdp.freerdpcore.utils.KeyboardMapper;
@@ -62,7 +61,6 @@ public class SessionInputManager
 	// carry it: Windows scrolls the window under the pointer, so a
 	// wheel event at (0, 0) lands on the top-left corner and does
 	// nothing in the app the user is actually pointing at.
-	private long lastWheelToastTime = 0;
 	// HarmonyOS unknown-pointer wheel sequence state (see below)
 	private boolean unknownWheelActive = false;
 	private float unknownWheelLastY = 0;
@@ -280,8 +278,8 @@ public class SessionInputManager
 				unknownWheelTotalDy += dy;
 				while (Math.abs(unknownWheelAccumDy) >= notchPx)
 				{
-					boolean down = unknownWheelAccumDy < 0;
-					unknownWheelAccumDy += down ? notchPx : -notchPx;
+					boolean down = unknownWheelAccumDy > 0;
+					unknownWheelAccumDy += down ? -notchPx : notchPx;
 					unknownWheelEmitted++;
 					if (instance != 0)
 						onSessionViewScroll(down);
@@ -296,8 +294,7 @@ public class SessionInputManager
 				// reached the threshold still counts as one notch.
 				if (unknownWheelEmitted == 0 && Math.abs(unknownWheelTotalDy) > 8f * density &&
 				    instance != 0)
-					onSessionViewScroll(unknownWheelTotalDy < 0);
-				wheelToast("鸿蒙滚轮序列 dy=" + Math.round(unknownWheelTotalDy));
+					onSessionViewScroll(unknownWheelTotalDy > 0);
 				return true;
 			default:
 				return false;
@@ -313,7 +310,6 @@ public class SessionInputManager
 		final float vScroll = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
 		final float hScroll = e.getAxisValue(MotionEvent.AXIS_HSCROLL);
 		// Temporary diagnostic: prove the wheel event arrived at all.
-		wheelToast("收到滚轮事件 v=" + vScroll + " h=" + hScroll + " inst=" + instance);
 		if (instance == 0)
 			return false;
 		if (vScroll != 0)
@@ -463,23 +459,6 @@ public class SessionInputManager
 		}
 	}
 
-	// Temporary diagnostic: prove on screen whether a wheel event
-	// was generated and sent, and at which session position.
-	public void diagnosticToast(String what)
-	{
-		wheelToast(what);
-	}
-
-	private void wheelToast(String what)
-	{
-		long now = SystemClock.uptimeMillis();
-		if (now - lastWheelToastTime < 700)
-			return;
-		lastWheelToastTime = now;
-		Toast.makeText(context, what + " @" + lastPointerX + "," + lastPointerY,
-		               Toast.LENGTH_SHORT)
-		    .show();
-	}
 
 	private void rememberPointer(int x, int y)
 	{
@@ -572,7 +551,6 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		wheelToast(down ? "滚轮发送 向下" : "滚轮发送 向上");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getScrollEvent(context, down));
 	}
@@ -581,7 +559,6 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		wheelToast(right ? "横向滚轮发送 向右" : "横向滚轮发送 向左");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getHScrollEvent(context, right));
 	}
@@ -652,7 +629,6 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		wheelToast(amount < 0 ? "圆盘滚轮发送 向下" : "圆盘滚轮发送 向上");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getScrollEvent(context, amount));
 	}
@@ -661,7 +637,6 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		wheelToast(amount < 0 ? "圆盘横向滚轮发送 向左" : "圆盘横向滚轮发送 向右");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getHScrollEvent(context, amount));
 	}
