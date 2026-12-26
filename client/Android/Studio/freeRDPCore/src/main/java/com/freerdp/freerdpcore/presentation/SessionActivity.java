@@ -970,6 +970,17 @@ public class SessionActivity extends AppCompatActivity
 		return inputManager != null && inputManager.onGenericMotionEvent(e);
 	}
 
+	// The touch-pointer overlay covers the whole session, so a physical
+	// mouse wheel event can die in view dispatch before reaching the
+	// session. Take scroll events at the activity level first.
+	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
+	{
+		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
+		    inputManager.onGenericMotionEvent(e))
+			return true;
+		return super.dispatchGenericMotionEvent(e);
+	}
+
 	private boolean isClipboardEnabled()
 	{
 		if (session == null || session.getBookmark() == null)

@@ -23,6 +23,7 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Toast;
 
 import com.freerdp.freerdpcore.services.LibFreeRDP;
 import com.freerdp.freerdpcore.utils.KeyboardMapper;
@@ -60,6 +61,7 @@ public class SessionInputManager
 	// carry it: Windows scrolls the window under the pointer, so a
 	// wheel event at (0, 0) lands on the top-left corner and does
 	// nothing in the app the user is actually pointing at.
+	private long lastWheelToastTime = 0;
 	private int lastPointerX = 0;
 	private int lastPointerY = 0;
 	// edge-pan state: pushing the disc past the right/bottom edge pans
@@ -379,6 +381,19 @@ public class SessionInputManager
 		}
 	}
 
+	// Temporary diagnostic: prove on screen whether a wheel event
+	// was generated and sent, and at which session position.
+	private void wheelToast(String what)
+	{
+		long now = SystemClock.uptimeMillis();
+		if (now - lastWheelToastTime < 700)
+			return;
+		lastWheelToastTime = now;
+		Toast.makeText(context, what + " @" + lastPointerX + "," + lastPointerY,
+		               Toast.LENGTH_SHORT)
+		    .show();
+	}
+
 	private void rememberPointer(int x, int y)
 	{
 		lastPointerX = x;
@@ -470,6 +485,7 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
+		wheelToast(down ? "滚轮发送 向下" : "滚轮发送 向上");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getScrollEvent(context, down));
 	}
@@ -478,6 +494,7 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
+		wheelToast(right ? "横向滚轮发送 向右" : "横向滚轮发送 向左");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getHScrollEvent(context, right));
 	}
@@ -548,6 +565,7 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
+		wheelToast(amount < 0 ? "圆盘滚轮发送 向下" : "圆盘滚轮发送 向上");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getScrollEvent(context, amount));
 	}
@@ -556,6 +574,7 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
+		wheelToast(amount < 0 ? "圆盘横向滚轮发送 向左" : "圆盘横向滚轮发送 向右");
 		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
 		                           Mouse.getHScrollEvent(context, amount));
 	}

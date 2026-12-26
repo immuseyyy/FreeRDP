@@ -41,7 +41,7 @@ import com.freerdp.freerdpcore.utils.Mouse;
 public class TouchPointerView extends FrameLayout
 {
 	private static final int SCROLL_TICK_MS = 16;
-	private static final float SCROLL_DEADZONE_DP = 8f;  // no scroll within this of the press point
+	private static final float SCROLL_DEADZONE_DP = 4f;  // no scroll within this of the press point
 	private static final float SCROLL_NPS_PER_DP = 0.6f; // notches/sec added per dp past deadzone
 	private static final float SCROLL_MAX_NPS = 25f;     // max scroll speed (notches/sec)
 	private static final int LONG_PRESS_MS = 500;
