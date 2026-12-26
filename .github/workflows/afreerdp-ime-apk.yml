@@ -14,14 +14,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Base on upstream 3.35.0 release + IME patch
-        run: |
-          cp ime-fix.patch /tmp/ime-fix.patch
-          git fetch --depth=1 https://github.com/FreeRDP/FreeRDP.git tag 3.35.0
-          git checkout -f 3.35.0
-          git apply /tmp/ime-fix.patch
-          git status --short
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
