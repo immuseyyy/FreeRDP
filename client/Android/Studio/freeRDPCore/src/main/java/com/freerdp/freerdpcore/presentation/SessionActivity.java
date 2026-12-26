@@ -141,7 +141,6 @@ public class SessionActivity extends AppCompatActivity
 	private SessionViewModel sessionViewModel;
 	private ScrollView2D scrollView;
 	private ClipboardManagerProxy mClipboardManager;
-	private TextView diagnosticOverlay;
 	private SessionInputManager inputManager;
 	private SessionDialogs dialogs;
 
@@ -321,23 +320,6 @@ public class SessionActivity extends AppCompatActivity
 			}
 		});
 
-		// Temporary diagnostic overlay: last non-finger input event,
-		// drawn on screen because toasts may be suppressed by the ROM.
-		diagnosticOverlay = new TextView(this);
-		diagnosticOverlay.setText("诊断46: 等待鼠标事件");
-		diagnosticOverlay.setTextColor(Color.YELLOW);
-		diagnosticOverlay.setBackgroundColor(0xAA000000);
-		diagnosticOverlay.setTextSize(20);
-		diagnosticOverlay.setElevation(100f);
-		diagnosticOverlay.setPadding(24, 12, 24, 12);
-		RelativeLayout.LayoutParams dlp = new RelativeLayout.LayoutParams(
-		    RelativeLayout.LayoutParams.WRAP_CONTENT,
-		    RelativeLayout.LayoutParams.WRAP_CONTENT);
-		dlp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-		dlp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
-		((RelativeLayout)findViewById(R.id.session_root_view))
-		    .addView(diagnosticOverlay, dlp);
-		diagnosticOverlay.bringToFront();
 
 		hideSystemBars();
 	}
@@ -999,55 +981,8 @@ public class SessionActivity extends AppCompatActivity
 	// (ACTION_SCROLL through dispatchTouchEvent), not generic motion,
 	// and the touch-pointer overlay sits above the session view, so
 	// take it here before view dispatch either way.
-	// Temporary diagnostic: describe every non-finger input event that
-	// reaches the activity, so a wheel roll shows what it really is.
-	private void showDiagnostic(String text)
-	{
-		if (diagnosticOverlay != null)
-			diagnosticOverlay.setText("诊断46: " + text + "\n" + diagStats);
-		if (inputManager != null)
-			inputManager.diagnosticToast(text);
-	}
-
-	private int diagDown, diagMove, diagUp, diagGeneric;
-	private String diagStats = "";
-
-	private void updateDiagStats(String kind, MotionEvent e)
-	{
-		if (e.getPointerCount() > 0 && e.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN)
-		{
-			switch (e.getActionMasked())
-			{
-				case MotionEvent.ACTION_DOWN: diagDown++; break;
-				case MotionEvent.ACTION_MOVE: diagMove++; break;
-				case MotionEvent.ACTION_UP: diagUp++; break;
-				default: break;
-			}
-		}
-		if ("通用".equals(kind))
-			diagGeneric++;
-		float dy = inputManager != null ? inputManager.getUnknownWheelTotalDy() : 0;
-		int emitted = inputManager != null ? inputManager.getUnknownWheelEmitted() : 0;
-		diagStats = "序列 按下" + diagDown + " 移动" + diagMove + " 抬起" + diagUp +
-		            " 通用" + diagGeneric + " dy=" + Math.round(dy) + " 发出" + emitted;
-	}
-
-	private String describeEvent(String kind, MotionEvent e)
-	{
-		int tool = e.getPointerCount() > 0 ? e.getToolType(0) : -1;
-		return kind + " act=" + e.getActionMasked() + " src=" + e.getSource() +
-		       " tool=" + tool + " btn=" + e.getButtonState() + " n=" + e.getPointerCount() +
-		       " v=" + e.getAxisValue(MotionEvent.AXIS_VSCROLL) +
-		       " h=" + e.getAxisValue(MotionEvent.AXIS_HSCROLL) +
-		       " x=" + (int)e.getX() + " y=" + (int)e.getY();
-	}
-
 	@Override public boolean dispatchTouchEvent(MotionEvent e)
 	{
-		if (inputManager != null && e.getPointerCount() > 0 &&
-		    e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)
-			updateDiagStats("触摸", e);
-			showDiagnostic(describeEvent("触摸", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
@@ -1058,25 +993,12 @@ public class SessionActivity extends AppCompatActivity
 
 	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
 	{
-		if (inputManager != null)
-			updateDiagStats("通用", e);
-			showDiagnostic(describeEvent("通用", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
 		return super.dispatchGenericMotionEvent(e);
 	}
 
-	@Override public boolean dispatchKeyEvent(KeyEvent e)
-	{
-		int code = e.getKeyCode();
-		if (inputManager != null && e.getAction() == KeyEvent.ACTION_DOWN &&
-		    (code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_PAGE_DOWN ||
-		     code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
-		     code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN))
-			showDiagnostic("按键 code=" + code);
-		return super.dispatchKeyEvent(e);
-	}
 
 	private boolean isClipboardEnabled()
 	{
