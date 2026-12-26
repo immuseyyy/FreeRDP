@@ -456,6 +456,11 @@ public class SessionInputManager
 
 	// Temporary diagnostic: prove on screen whether a wheel event
 	// was generated and sent, and at which session position.
+	public void diagnosticToast(String what)
+	{
+		wheelToast(what);
+	}
+
 	private void wheelToast(String what)
 	{
 		long now = SystemClock.uptimeMillis();

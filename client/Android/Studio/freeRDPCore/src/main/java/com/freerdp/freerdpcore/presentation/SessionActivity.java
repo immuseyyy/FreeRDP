@@ -977,8 +977,23 @@ public class SessionActivity extends AppCompatActivity
 	// (ACTION_SCROLL through dispatchTouchEvent), not generic motion,
 	// and the touch-pointer overlay sits above the session view, so
 	// take it here before view dispatch either way.
+	// Temporary diagnostic: describe every non-finger input event that
+	// reaches the activity, so a wheel roll shows what it really is.
+	private String describeEvent(String kind, MotionEvent e)
+	{
+		int tool = e.getPointerCount() > 0 ? e.getToolType(0) : -1;
+		return kind + " act=" + e.getActionMasked() + " src=" + e.getSource() +
+		       " tool=" + tool + " btn=" + e.getButtonState() + " n=" + e.getPointerCount() +
+		       " v=" + e.getAxisValue(MotionEvent.AXIS_VSCROLL) +
+		       " h=" + e.getAxisValue(MotionEvent.AXIS_HSCROLL) +
+		       " x=" + (int)e.getX() + " y=" + (int)e.getY();
+	}
+
 	@Override public boolean dispatchTouchEvent(MotionEvent e)
 	{
+		if (inputManager != null && e.getPointerCount() > 0 &&
+		    e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)
+			inputManager.diagnosticToast(describeEvent("触摸", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
@@ -989,10 +1004,23 @@ public class SessionActivity extends AppCompatActivity
 
 	@Override public boolean dispatchGenericMotionEvent(MotionEvent e)
 	{
+		if (inputManager != null)
+			inputManager.diagnosticToast(describeEvent("通用", e));
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
 		return super.dispatchGenericMotionEvent(e);
+	}
+
+	@Override public boolean dispatchKeyEvent(KeyEvent e)
+	{
+		int code = e.getKeyCode();
+		if (inputManager != null && e.getAction() == KeyEvent.ACTION_DOWN &&
+		    (code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_PAGE_DOWN ||
+		     code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
+		     code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN))
+			inputManager.diagnosticToast("按键 code=" + code);
+		return super.dispatchKeyEvent(e);
 	}
 
 	private boolean isClipboardEnabled()
