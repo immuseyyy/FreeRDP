@@ -18,6 +18,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -62,6 +63,12 @@ public class SessionInputManager
 	// wheel event at (0, 0) lands on the top-left corner and does
 	// nothing in the app the user is actually pointing at.
 	private long lastWheelToastTime = 0;
+	// HarmonyOS unknown-pointer wheel sequence state (see below)
+	private boolean unknownWheelActive = false;
+	private float unknownWheelLastY = 0;
+	private float unknownWheelAccumDy = 0;
+	private float unknownWheelTotalDy = 0;
+	private int unknownWheelEmitted = 0;
 	private int lastPointerX = 0;
 	private int lastPointerY = 0;
 	// edge-pan state: pushing the disc past the right/bottom edge pans
@@ -222,6 +229,70 @@ public class SessionInputManager
 	public void cancelPendingEvents()
 	{
 		handler.removeMessages(MSG_SEND_MOVE_EVENT);
+	}
+
+
+	// Some HarmonyOS firmware (MatePad, HarmonyOS 4.2) never sends a
+	// physical mouse wheel as ACTION_SCROLL. Each notch arrives as a
+	// touchscreen-sourced down/move/up sequence with
+	// toolType=UNKNOWN, buttonState=0 and zero scroll axes: two
+	// vertical half-steps of about 32dp per notch, starting at the
+	// cursor. Recognise that sequence and turn it back into wheel
+	// notches. A downward sequence is a wheel-up notch (the firmware
+	// synthesises a touch swipe, so content follows the swipe).
+	// Returns true when the event belonged to such a sequence.
+	public boolean onUnknownWheelTouch(MotionEvent e)
+	{
+		if (e.getPointerCount() != 1 ||
+		    e.getToolType(0) != MotionEvent.TOOL_TYPE_UNKNOWN ||
+		    (e.getSource() & InputDevice.SOURCE_TOUCHSCREEN) == 0 ||
+		    (e.getSource() & InputDevice.SOURCE_MOUSE) != 0)
+			return false;
+
+		final float density = context.getResources().getDisplayMetrics().density;
+		final float notchPx = 64f * density;
+		switch (e.getActionMasked())
+		{
+			case MotionEvent.ACTION_DOWN:
+				unknownWheelActive = true;
+				unknownWheelLastY = e.getY();
+				unknownWheelAccumDy = 0;
+				unknownWheelTotalDy = 0;
+				unknownWheelEmitted = 0;
+				Point p = mapScreenCoordToSessionCoord((int)e.getX(), (int)e.getY());
+				rememberPointer(p.x, p.y);
+				return true;
+			case MotionEvent.ACTION_MOVE:
+				if (!unknownWheelActive)
+					return false;
+				float dy = e.getY() - unknownWheelLastY;
+				unknownWheelLastY = e.getY();
+				unknownWheelAccumDy += dy;
+				unknownWheelTotalDy += dy;
+				while (Math.abs(unknownWheelAccumDy) >= notchPx)
+				{
+					boolean down = unknownWheelAccumDy < 0;
+					unknownWheelAccumDy += down ? notchPx : -notchPx;
+					unknownWheelEmitted++;
+					if (instance != 0)
+						onSessionViewScroll(down);
+				}
+				return true;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				if (!unknownWheelActive)
+					return false;
+				unknownWheelActive = false;
+				// Density mismatch fallback: a clear sequence that never
+				// reached the threshold still counts as one notch.
+				if (unknownWheelEmitted == 0 && Math.abs(unknownWheelTotalDy) > 8f * density &&
+				    instance != 0)
+					onSessionViewScroll(unknownWheelTotalDy < 0);
+				wheelToast("鸿蒙滚轮序列 dy=" + Math.round(unknownWheelTotalDy));
+				return true;
+			default:
+				return false;
+		}
 	}
 
 	// Forwards a physical-mouse scroll event (e.g. external mouse wheel) into the session.

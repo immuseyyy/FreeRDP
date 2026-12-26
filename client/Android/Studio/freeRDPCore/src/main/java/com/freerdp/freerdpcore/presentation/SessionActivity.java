@@ -982,6 +982,8 @@ public class SessionActivity extends AppCompatActivity
 		if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && inputManager != null &&
 		    inputManager.onGenericMotionEvent(e))
 			return true;
+		if (inputManager != null && inputManager.onUnknownWheelTouch(e))
+			return true;
 		return super.dispatchTouchEvent(e);
 	}
 
