@@ -15,6 +15,10 @@ android {
         if (versionCode <= 0)
           versionCode = androidGitVersion.code()
 
+        // Trial builds must raise versionCode every time: HarmonyOS
+        // does not replace the installed APK on a same-version reinstall,
+        // which silently kept an old build running.
+        versionCode = 3350043
         println 'VERSION_NAME:        ' + versionName
         println 'VERSION_CODE:        ' + versionCode
     }
@@ -48,13 +52,13 @@ android {
             jniDebuggable true
             // Coexist with the F-Droid build for side-by-side testing.
             applicationIdSuffix ".ime"
-            versionNameSuffix "-ime-42"
+            versionNameSuffix "-ime-43"
         }
         qa {
             jniDebuggable true
             signingConfig signingConfigs.release
             applicationIdSuffix ".ime"
-            versionNameSuffix "-ime-42"
+            versionNameSuffix "-ime-43"
         }
     }
     compileOptions {
