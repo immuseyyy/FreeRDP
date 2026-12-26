@@ -29,16 +29,16 @@ if (file.canRead()) {
 }
 ext {
     if (!hasProperty('RELEASE_STORE_FILE')) {
-        RELEASE_STORE_FILE=releaseProperties.get('RELEASE_STORE_FILE', '~/.android/debug.keystore')
+        RELEASE_STORE_FILE=findProperty('RELEASE_STORE_FILE') ?: releaseProperties.get('RELEASE_STORE_FILE', '~/.android/debug.keystore')
     }
     if (!hasProperty('RELEASE_KEY_ALIAS')) {
-        RELEASE_KEY_ALIAS=releaseProperties.get('RELEASE_KEY_ALIAS', 'androiddebugkey')
+        RELEASE_KEY_ALIAS=findProperty('RELEASE_KEY_ALIAS') ?: releaseProperties.get('RELEASE_KEY_ALIAS', 'androiddebugkey')
     }
     if (!hasProperty('RELEASE_KEY_PASSWORD')) {
-        RELEASE_KEY_PASSWORD=releaseProperties.get('RELEASE_KEY_PASSWORD', 'android')
+        RELEASE_KEY_PASSWORD=findProperty('RELEASE_KEY_PASSWORD') ?: releaseProperties.get('RELEASE_KEY_PASSWORD', 'android')
     }
     if (!hasProperty('RELEASE_STORE_PASSWORD')) {
-        RELEASE_STORE_PASSWORD=releaseProperties.get('RELEASE_STORE_PASSWORD', 'android')
+        RELEASE_STORE_PASSWORD=findProperty('RELEASE_STORE_PASSWORD') ?: releaseProperties.get('RELEASE_STORE_PASSWORD', 'android')
     }
 
     compileApi = releaseProperties.get('COMPILE_API', 37).toInteger()
@@ -52,7 +52,7 @@ ext {
     abiFilters = releaseProperties.get('ABI_FILTERS', 'x86;x86_64;riscv64;armeabi-v7a;arm64-v8a').split(';')
     cmakeArguments = releaseProperties.get('CMAKE_ARGUMENTS', '-DWITH_FFMPEG=ON;-DWITH_OPENH264=ON;-DWITH_OPUS=ON;-DWITH_WEBP=ON;-DWITH_JPEG=ON;-DWITH_PNG=ON;-DWITH_CJSON=ON;-DWITH_OPENSSL=ON').split(';')
     cmakeVersion = releaseProperties.get('CMAKE_VERSION', '4.1.2')
-    versionName = releaseProperties.get('VERSION_NAME', '')
+    versionName = findProperty('VERSION_NAME') ?: releaseProperties.get('VERSION_NAME', '')
     versionCode = releaseProperties.get('VERSION_CODE', -1).toInteger()
     println '----------------- Project configuration -------------------'
     println 'RELEASE_STORE_FILE:      ' + RELEASE_STORE_FILE
