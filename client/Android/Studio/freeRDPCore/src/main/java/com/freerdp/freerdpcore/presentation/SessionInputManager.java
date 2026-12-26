@@ -320,6 +320,12 @@ public class SessionInputManager
 	}
 
 	// Forwards an Android hardware-keyboard event into the session.
+	public void releasePhysicalCtrl()
+	{
+		if (instance != 0)
+			keyboardMapper.releasePhysicalCtrl();
+	}
+
 	public boolean onAndroidKeyEvent(KeyEvent event)
 	{
 		if (instance == 0)

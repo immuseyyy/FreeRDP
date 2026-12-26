@@ -362,6 +362,9 @@ public class SessionActivity extends AppCompatActivity
 		Log.v(TAG, "Session.onPause");
 		if (activeSession == this)
 			activeSession = null;
+		// Release a physically held Ctrl before going to background so
+		// the server never keeps a stuck modifier.
+		inputManager.releasePhysicalCtrl();
 		// hide any visible keyboards
 		inputManager.hideKeyboards();
 	}

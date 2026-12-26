@@ -218,6 +218,7 @@ public class KeyboardMapper
 	private KeyProcessingListener listener = null;
 	private boolean shiftPressed = false;
 	private boolean ctrlPressed = false;
+	private boolean physicalCtrlDown = false;
 	private boolean altPressed = false;
 	private boolean winPressed = false;
 	private boolean isShiftLocked = false;
@@ -465,8 +466,33 @@ public class KeyboardMapper
 		this.listener = listener;
 	}
 
+	// Physical Ctrl is forwarded with its real press/release rhythm so
+	// double-tap shortcuts (e.g. Listary) trigger on the server. Other
+	// modifiers keep the packaged-combo behaviour for now.
+	public void releasePhysicalCtrl()
+	{
+		if (physicalCtrlDown)
+		{
+			physicalCtrlDown = false;
+			listener.processVirtualKey(VK_LCONTROL, false);
+		}
+	}
+
 	public boolean processAndroidKeyEvent(KeyEvent event)
 	{
+		if (event.getKeyCode() == KeyEvent.KEYCODE_CTRL_LEFT ||
+		    event.getKeyCode() == KeyEvent.KEYCODE_CTRL_RIGHT)
+		{
+			if (event.getAction() == KeyEvent.ACTION_DOWN &&
+			    event.getRepeatCount() == 0 && !physicalCtrlDown)
+			{
+				physicalCtrlDown = true;
+				listener.processVirtualKey(VK_LCONTROL, true);
+			}
+			else if (event.getAction() == KeyEvent.ACTION_UP)
+				releasePhysicalCtrl();
+			return true;
+		}
 		switch (event.getAction())
 		{
 			// we only process down events
@@ -568,7 +594,7 @@ public class KeyboardMapper
 				// active
 				else if (vkcode > 0 && !event.isSymPressed())
 				{
-					boolean sendCtrl = !ctrlPressed && event.isCtrlPressed();
+					boolean sendCtrl = !ctrlPressed && !physicalCtrlDown && event.isCtrlPressed();
 					boolean sendAlt = !altPressed && event.isAltPressed();
 					boolean sendWin = !winPressed && isWinKeyDown;
 					boolean sendShift = !shiftPressed && event.isShiftPressed();
