@@ -255,8 +255,7 @@ public class SessionInputManager
 	{
 		if (e.getPointerCount() != 1 ||
 		    e.getToolType(0) != MotionEvent.TOOL_TYPE_UNKNOWN ||
-		    (e.getSource() & InputDevice.SOURCE_TOUCHSCREEN) == 0 ||
-		    (e.getSource() & InputDevice.SOURCE_MOUSE) != 0)
+		    e.getSource() != InputDevice.SOURCE_TOUCHSCREEN)
 			return false;
 
 		final float density = context.getResources().getDisplayMetrics().density;

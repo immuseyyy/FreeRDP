@@ -324,7 +324,7 @@ public class SessionActivity extends AppCompatActivity
 		// Temporary diagnostic overlay: last non-finger input event,
 		// drawn on screen because toasts may be suppressed by the ROM.
 		diagnosticOverlay = new TextView(this);
-		diagnosticOverlay.setText("诊断45: 等待鼠标事件");
+		diagnosticOverlay.setText("诊断46: 等待鼠标事件");
 		diagnosticOverlay.setTextColor(Color.YELLOW);
 		diagnosticOverlay.setBackgroundColor(0xAA000000);
 		diagnosticOverlay.setTextSize(20);
@@ -1004,7 +1004,7 @@ public class SessionActivity extends AppCompatActivity
 	private void showDiagnostic(String text)
 	{
 		if (diagnosticOverlay != null)
-			diagnosticOverlay.setText("诊断45: " + text + "\n" + diagStats);
+			diagnosticOverlay.setText("诊断46: " + text + "\n" + diagStats);
 		if (inputManager != null)
 			inputManager.diagnosticToast(text);
 	}
