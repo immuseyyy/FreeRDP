@@ -56,6 +56,12 @@ public class SessionInputManager
 	private int screenWidth;
 	private int screenHeight;
 	private long lastMoveSentTime = 0;
+	// Last pointer position in session coordinates. Wheel events must
+	// carry it: Windows scrolls the window under the pointer, so a
+	// wheel event at (0, 0) lands on the top-left corner and does
+	// nothing in the app the user is actually pointing at.
+	private int lastPointerX = 0;
+	private int lastPointerY = 0;
 	// edge-pan state: pushing the disc past the right/bottom edge pans
 	// the session view so a blank strip opens on that side and the
 	// hotspot can reach the far edge; dragging back restores the view
@@ -356,6 +362,7 @@ public class SessionInputManager
 
 	private void sendDelayedMoveEvent(int x, int y)
 	{
+		rememberPointer(x, y);
 		final long now = SystemClock.uptimeMillis();
 		final long elapsed = now - lastMoveSentTime;
 
@@ -370,6 +377,12 @@ public class SessionInputManager
 			final long delay = MOVE_EVENT_THROTTLE_MS - elapsed;
 			handler.sendMessageDelayed(Message.obtain(null, MSG_SEND_MOVE_EVENT, x, y), delay);
 		}
+	}
+
+	private void rememberPointer(int x, int y)
+	{
+		lastPointerX = x;
+		lastPointerY = y;
 	}
 
 	private void cancelDelayedMoveEvent()
@@ -416,6 +429,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		cancelDelayedMoveEvent();
+		rememberPointer(x, y);
 		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getLeftButtonEvent(context, down));
 	}
 
@@ -424,6 +438,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		cancelDelayedMoveEvent();
+		rememberPointer(x, y);
 		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getMiddleButtonEvent(down));
 	}
 
@@ -432,6 +447,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		cancelDelayedMoveEvent();
+		rememberPointer(x, y);
 		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getRightButtonEvent(context, down));
 	}
 
@@ -446,6 +462,7 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
+		rememberPointer(x, y);
 		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getMoveEvent());
 	}
 
@@ -453,14 +470,16 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		LibFreeRDP.sendCursorEvent(instance, 0, 0, Mouse.getScrollEvent(context, down));
+		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
+		                           Mouse.getScrollEvent(context, down));
 	}
 
 	@Override public void onSessionViewHScroll(boolean right)
 	{
 		if (instance == 0)
 			return;
-		LibFreeRDP.sendCursorEvent(instance, 0, 0, Mouse.getHScrollEvent(context, right));
+		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
+		                           Mouse.getHScrollEvent(context, right));
 	}
 
 	// ****************************************************************************
@@ -477,6 +496,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		Point p = mapScreenCoordToSessionCoord(x, y);
+		rememberPointer(p.x, p.y);
 		LibFreeRDP.sendCursorEvent(instance, p.x, p.y, Mouse.getLeftButtonEvent(context, down));
 	}
 
@@ -485,6 +505,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		Point p = mapScreenCoordToSessionCoord(x, y);
+		rememberPointer(p.x, p.y);
 		LibFreeRDP.sendCursorEvent(instance, p.x, p.y, Mouse.getRightButtonEvent(context, down));
 	}
 
@@ -493,6 +514,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		Point p = mapScreenCoordToSessionCoord(x, y);
+		rememberPointer(p.x, p.y);
 		LibFreeRDP.sendCursorEvent(instance, p.x, p.y, Mouse.getMiddleButtonEvent(down));
 	}
 
@@ -501,6 +523,7 @@ public class SessionInputManager
 		if (instance == 0)
 			return;
 		Point p = mapScreenCoordToSessionCoord(x, y);
+		rememberPointer(p.x, p.y);
 		LibFreeRDP.sendCursorEvent(instance, p.x, p.y, Mouse.getMoveEvent());
 
 		if (ApplicationSettingsActivity.getAutoScrollTouchPointer(context) &&
@@ -525,14 +548,16 @@ public class SessionInputManager
 	{
 		if (instance == 0)
 			return;
-		LibFreeRDP.sendCursorEvent(instance, 0, 0, Mouse.getScrollEvent(context, amount));
+		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
+		                           Mouse.getScrollEvent(context, amount));
 	}
 
 	@Override public void onTouchPointerHScroll(int amount)
 	{
 		if (instance == 0)
 			return;
-		LibFreeRDP.sendCursorEvent(instance, 0, 0, Mouse.getHScrollEvent(context, amount));
+		LibFreeRDP.sendCursorEvent(instance, lastPointerX, lastPointerY,
+		                           Mouse.getHScrollEvent(context, amount));
 	}
 
 	@Override public void onTouchPointerToggleKeyboard()
