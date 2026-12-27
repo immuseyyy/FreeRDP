@@ -279,7 +279,7 @@ public class SessionInputManager
 				while (Math.abs(unknownWheelAccumDy) >= notchPx)
 				{
 					boolean down = unknownWheelAccumDy < 0;
-					unknownWheelAccumDy += down ? -notchPx : notchPx;
+					unknownWheelAccumDy += unknownWheelAccumDy > 0 ? -notchPx : notchPx;
 					unknownWheelEmitted++;
 					if (instance != 0)
 						onSessionViewScroll(down);
