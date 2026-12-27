@@ -70,3 +70,5 @@ android {
 dependencies {
     implementation project(':freeRDPCore')
 }
+
+// build 49 trigger
