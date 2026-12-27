@@ -278,7 +278,7 @@ public class SessionInputManager
 				unknownWheelTotalDy += dy;
 				while (Math.abs(unknownWheelAccumDy) >= notchPx)
 				{
-					boolean down = unknownWheelAccumDy > 0;
+					boolean down = unknownWheelAccumDy < 0;
 					unknownWheelAccumDy += down ? -notchPx : notchPx;
 					unknownWheelEmitted++;
 					if (instance != 0)
@@ -294,7 +294,7 @@ public class SessionInputManager
 				// reached the threshold still counts as one notch.
 				if (unknownWheelEmitted == 0 && Math.abs(unknownWheelTotalDy) > 8f * density &&
 				    instance != 0)
-					onSessionViewScroll(unknownWheelTotalDy > 0);
+					onSessionViewScroll(unknownWheelTotalDy < 0);
 				return true;
 			default:
 				return false;

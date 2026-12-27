@@ -539,7 +539,7 @@ public class ApplicationSettingsActivity
 	{
 		SharedPreferences preferences = get(context);
 		return preferences.getBoolean(
-		    context.getString(R.string.preference_key_ui_invert_scrolling), true);
+		    context.getString(R.string.preference_key_ui_invert_scrolling), false);
 	}
 
 	public static boolean getAskOnExit(Context context)
