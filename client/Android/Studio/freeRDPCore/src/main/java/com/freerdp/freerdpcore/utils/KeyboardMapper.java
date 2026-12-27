@@ -218,7 +218,7 @@ public class KeyboardMapper
 	private KeyProcessingListener listener = null;
 	private boolean shiftPressed = false;
 	private boolean ctrlPressed = false;
-	private boolean physicalCtrlDown = false;
+	private final java.util.HashSet<Integer> physicalModifiersDown = new java.util.HashSet<>();
 	private boolean altPressed = false;
 	private boolean winPressed = false;
 	private boolean isShiftLocked = false;
@@ -452,6 +452,7 @@ public class KeyboardMapper
 		isWinKeyDown = false;
 		isWinComboUsed = false;
 		pendingAccent = 0;
+		physicalModifiersDown.clear();
 		setKeyProcessingListener(listener);
 	}
 
@@ -466,31 +467,50 @@ public class KeyboardMapper
 		this.listener = listener;
 	}
 
-	// Physical Ctrl is forwarded with its real press/release rhythm so
-	// double-tap shortcuts (e.g. Listary) trigger on the server. Other
-	// modifiers keep the packaged-combo behaviour for now.
-	public void releasePhysicalCtrl()
+	// Physical Ctrl/Shift/Alt are forwarded with their real press/release
+	// rhythm so double-tap shortcuts (e.g. Listary) and hold-and-click
+	// selection work on the server. Left and right keys stay distinct.
+	public void releasePhysicalModifiers()
 	{
-		if (physicalCtrlDown)
+		for (Integer vk : physicalModifiersDown)
+			listener.processVirtualKey(vk, false);
+		physicalModifiersDown.clear();
+	}
+
+	private int physicalModifierVk(int keyCode)
+	{
+		switch (keyCode)
 		{
-			physicalCtrlDown = false;
-			listener.processVirtualKey(VK_LCONTROL, false);
+			case KeyEvent.KEYCODE_CTRL_LEFT: return VK_LCONTROL;
+			case KeyEvent.KEYCODE_CTRL_RIGHT: return VK_RCONTROL;
+			case KeyEvent.KEYCODE_SHIFT_LEFT: return VK_LSHIFT;
+			case KeyEvent.KEYCODE_SHIFT_RIGHT: return VK_RSHIFT;
+			case KeyEvent.KEYCODE_ALT_LEFT: return VK_LMENU;
+			case KeyEvent.KEYCODE_ALT_RIGHT: return VK_RMENU;
+			default: return 0;
 		}
+	}
+
+	private boolean anyPhysicalDown(int vk1, int vk2)
+	{
+		return physicalModifiersDown.contains(vk1) || physicalModifiersDown.contains(vk2);
 	}
 
 	public boolean processAndroidKeyEvent(KeyEvent event)
 	{
-		if (event.getKeyCode() == KeyEvent.KEYCODE_CTRL_LEFT ||
-		    event.getKeyCode() == KeyEvent.KEYCODE_CTRL_RIGHT)
+		int modifierVk = physicalModifierVk(event.getKeyCode());
+		if (modifierVk != 0)
 		{
 			if (event.getAction() == KeyEvent.ACTION_DOWN &&
-			    event.getRepeatCount() == 0 && !physicalCtrlDown)
+			    event.getRepeatCount() == 0 &&
+			    !physicalModifiersDown.contains(modifierVk))
 			{
-				physicalCtrlDown = true;
-				listener.processVirtualKey(VK_LCONTROL, true);
+				physicalModifiersDown.add(modifierVk);
+				listener.processVirtualKey(modifierVk, true);
 			}
-			else if (event.getAction() == KeyEvent.ACTION_UP)
-				releasePhysicalCtrl();
+			else if (event.getAction() == KeyEvent.ACTION_UP &&
+			         physicalModifiersDown.remove(modifierVk))
+				listener.processVirtualKey(modifierVk, false);
 			return true;
 		}
 		switch (event.getAction())
@@ -594,10 +614,10 @@ public class KeyboardMapper
 				// active
 				else if (vkcode > 0 && !event.isSymPressed())
 				{
-					boolean sendCtrl = !ctrlPressed && !physicalCtrlDown && event.isCtrlPressed();
-					boolean sendAlt = !altPressed && event.isAltPressed();
+					boolean sendCtrl = !ctrlPressed && !anyPhysicalDown(VK_LCONTROL, VK_RCONTROL) && event.isCtrlPressed();
+					boolean sendAlt = !altPressed && !anyPhysicalDown(VK_LMENU, VK_RMENU) && event.isAltPressed();
 					boolean sendWin = !winPressed && isWinKeyDown;
-					boolean sendShift = !shiftPressed && event.isShiftPressed();
+					boolean sendShift = !shiftPressed && !anyPhysicalDown(VK_LSHIFT, VK_RSHIFT) && event.isShiftPressed();
 
 					if (sendCtrl)
 						listener.processVirtualKey(VK_LCONTROL, true);
